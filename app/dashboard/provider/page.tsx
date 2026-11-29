@@ -13,9 +13,15 @@ import {
   Upload,
 } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
+import { BackgroundSlideshow } from '@/components/BackgroundSlideshow';
 import { DashboardShell } from '@/components/DashboardShell';
 import { SmartImage } from '@/components/SmartImage';
-import { formatNaira, LAGOS_LOCATIONS, SEED_CATEGORIES } from '@/lib/constants';
+import {
+  formatNaira,
+  LAGOS_LOCATIONS,
+  SEED_CATEGORIES,
+  SITE_SLIDESHOW_SETS,
+} from '@/lib/constants';
 import { Inquiry, ProviderProfile, ServiceRequest } from '@/types';
 
 interface CompletenessState {
@@ -262,44 +268,71 @@ export default function ProviderDashboardPage() {
 
   if (authLoading || loading) {
     return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="h-64 bg-white border border-slate-200 rounded-xl animate-pulse" />
+      <div className="relative overflow-x-clip bg-[#0F172A] text-white min-h-[82vh] py-12">
+        <BackgroundSlideshow
+          slides={SITE_SLIDESHOW_SETS.dashboard}
+          intervalMs={5000}
+          priorityFirst
+          stickyViewport
+          scrimClassName="bg-gradient-to-r from-slate-950/74 via-[#0F172A]/62 to-slate-950/68"
+        />
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="h-64 bg-slate-950/74 backdrop-blur-md border border-white/15 rounded-xl animate-pulse" />
+        </div>
       </div>
     );
   }
 
   if (!user) {
     return (
-      <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-4">
-        <h1 className="text-2xl font-bold text-[#0F172A]">
-          Sign in to access your Provider Studio
-        </h1>
-        <Link
-          href="/login?next=/dashboard/provider"
-          className="inline-block px-6 py-3 bg-[#0F766E] text-white text-sm font-semibold rounded-lg"
-        >
-          Sign In
-        </Link>
+      <div className="relative overflow-x-clip bg-[#0F172A] text-white min-h-[82vh] py-20 px-4 flex items-center justify-center">
+        <BackgroundSlideshow
+          slides={SITE_SLIDESHOW_SETS.dashboard}
+          intervalMs={5000}
+          priorityFirst
+          stickyViewport
+          scrimClassName="bg-gradient-to-r from-slate-950/74 via-[#0F172A]/62 to-slate-950/68"
+        />
+        <div className="relative z-10 max-w-xl w-full mx-auto bg-slate-950/76 backdrop-blur-md border border-white/15 rounded-2xl p-8 text-center space-y-4">
+          <h1 className="text-2xl font-bold text-white">
+            Sign in to access your Provider Studio
+          </h1>
+          <Link
+            href="/login?next=/dashboard/provider"
+            className="inline-block px-6 py-3 bg-[#0F766E] hover:bg-[#0D5E58] text-white text-sm font-semibold rounded-lg transition-colors"
+          >
+            Sign In
+          </Link>
+        </div>
       </div>
     );
   }
 
   if (!provider) {
     return (
-      <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-4">
-        <h1 className="text-2xl font-bold text-[#0F172A]">
-          No Provider Profile Found
-        </h1>
-        <p className="text-sm text-slate-600">
-          Your current account is registered as a client. Create a provider studio account
-          to publish services and receive leads.
-        </p>
-        <Link
-          href="/signup?role=provider"
-          className="inline-block px-6 py-3 bg-[#0F766E] text-white text-sm font-semibold rounded-lg"
-        >
-          Register Provider Studio
-        </Link>
+      <div className="relative overflow-x-clip bg-[#0F172A] text-white min-h-[82vh] py-20 px-4 flex items-center justify-center">
+        <BackgroundSlideshow
+          slides={SITE_SLIDESHOW_SETS.dashboard}
+          intervalMs={5000}
+          priorityFirst
+          stickyViewport
+          scrimClassName="bg-gradient-to-r from-slate-950/74 via-[#0F172A]/62 to-slate-950/68"
+        />
+        <div className="relative z-10 max-w-xl w-full mx-auto bg-slate-950/76 backdrop-blur-md border border-white/15 rounded-2xl p-8 text-center space-y-4">
+          <h1 className="text-2xl font-bold text-white">
+            No Provider Profile Found
+          </h1>
+          <p className="text-sm text-slate-200">
+            Your current account is registered as a client. Create a provider studio account
+            to publish services and receive leads.
+          </p>
+          <Link
+            href="/signup?role=provider"
+            className="inline-block px-6 py-3 bg-[#0F766E] hover:bg-[#0D5E58] text-white text-sm font-semibold rounded-lg transition-colors"
+          >
+            Register Provider Studio
+          </Link>
+        </div>
       </div>
     );
   }
@@ -338,25 +371,25 @@ export default function ProviderDashboardPage() {
       ]}
     >
       {/* Profile Completeness & Public Link Strip */}
-      <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+      <section className="bg-slate-950/74 backdrop-blur-md border border-white/15 rounded-xl p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <p className="text-xs font-medium text-slate-500">Profile Completeness</p>
-            <p className="text-xl font-bold text-[#0F172A] tabular-nums mt-0.5">
+            <p className="text-xs font-medium text-slate-300">Profile Completeness</p>
+            <p className="text-xl font-bold text-white tabular-nums mt-0.5">
               {completeness.score}% Complete
             </p>
           </div>
           <Link
             href={`/providers/${provider.id}`}
-            className="px-4 py-2 text-xs font-semibold text-[#0F766E] bg-teal-50 hover:bg-teal-100 rounded-lg whitespace-nowrap self-start sm:self-center"
+            className="px-4 py-2 text-xs font-semibold text-[#5EEAD4] bg-[#0F766E]/25 hover:bg-[#0F766E]/40 border border-[#5EEAD4]/30 rounded-lg whitespace-nowrap self-start sm:self-center transition-colors"
           >
             View Live Public Profile →
           </Link>
         </div>
 
-        <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+        <div className="w-full h-2 bg-white/15 rounded-full overflow-hidden">
           <div
-            className="h-full bg-[#0F766E] transition-all duration-300"
+            className="h-full bg-[#14B8A6] transition-all duration-300"
             style={{ width: `${completeness.score}%` }}
           />
         </div>
@@ -365,15 +398,15 @@ export default function ProviderDashboardPage() {
           {completeness.checks.map((chk) => (
             <div
               key={chk.label}
-              className="flex items-center gap-2 text-xs text-slate-600"
+              className="flex items-center gap-2 text-xs text-slate-300"
             >
               <CheckCircle2
                 className={`w-4 h-4 shrink-0 ${
-                  chk.completed ? 'text-[#0F766E]' : 'text-slate-300'
+                  chk.completed ? 'text-[#5EEAD4]' : 'text-slate-500'
                 }`}
                 aria-hidden="true"
               />
-              <span className={chk.completed ? 'text-[#0F172A]' : ''}>{chk.label}</span>
+              <span className={chk.completed ? 'text-white' : ''}>{chk.label}</span>
             </div>
           ))}
         </div>
@@ -382,19 +415,19 @@ export default function ProviderDashboardPage() {
       {/* TAB 1: INQUIRIES & OPEN REQUESTS */}
       {activeTab === 'inquiries' && (
         <div className="space-y-6">
-          <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <section className="bg-slate-950/74 backdrop-blur-md border border-white/15 rounded-xl overflow-hidden">
             {inquiries.length === 0 ? (
               <div className="p-10 text-center space-y-2">
-                <p className="text-sm font-semibold text-[#0F172A]">
+                <p className="text-sm font-semibold text-white">
                   No direct inquiries yet
                 </p>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-300">
                   Complete your portfolio and verification to rank higher in Lagos searches.
                 </p>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-12 min-h-[420px]">
-                <div className="md:col-span-5 border-b md:border-b-0 md:border-r border-slate-200 divide-y divide-slate-100">
+                <div className="md:col-span-5 border-b md:border-b-0 md:border-r border-white/15 divide-y divide-white/10">
                   {inquiries.map((inq) => (
                     <button
                       key={inq.id}
@@ -402,17 +435,17 @@ export default function ProviderDashboardPage() {
                       onClick={() => setSelectedInquiryId(inq.id)}
                       className={`w-full p-4 text-left transition-colors ${
                         inq.id === selectedInquiryId
-                          ? 'bg-teal-50/60'
-                          : 'hover:bg-slate-50'
+                          ? 'bg-[#0F766E]/25'
+                          : 'hover:bg-white/5'
                       }`}
                     >
-                      <p className="text-xs font-medium text-[#0F766E]">
+                      <p className="text-xs font-medium text-[#5EEAD4]">
                         {inq.clientName} · {inq.location}
                       </p>
-                      <p className="text-sm font-semibold text-[#0F172A] truncate mt-0.5">
+                      <p className="text-sm font-semibold text-white truncate mt-0.5">
                         {inq.subject}
                       </p>
-                      <p className="text-xs text-slate-500 mt-1 capitalize tabular-nums">
+                      <p className="text-xs text-slate-300 mt-1 capitalize tabular-nums">
                         {inq.status}
                         {inq.budgetNgn ? ` · ${formatNaira(inq.budgetNgn)}` : ''}
                       </p>
@@ -423,12 +456,12 @@ export default function ProviderDashboardPage() {
                 <div className="md:col-span-7 flex flex-col justify-between">
                   {activeInquiry && (
                     <>
-                      <div className="p-4 border-b border-slate-200 flex items-center justify-between gap-2">
+                      <div className="p-4 border-b border-white/15 flex items-center justify-between gap-2">
                         <div>
-                          <h3 className="text-sm font-bold text-[#0F172A]">
+                          <h3 className="text-sm font-bold text-white">
                             {activeInquiry.subject}
                           </h3>
-                          <p className="text-xs text-slate-500">
+                          <p className="text-xs text-slate-300">
                             Client: {activeInquiry.clientName}
                           </p>
                         </div>
@@ -438,16 +471,16 @@ export default function ProviderDashboardPage() {
                             setReplyStatus(e.target.value as Inquiry['status'])
                           }
                           aria-label="Update inquiry status"
-                          className="h-8 px-2 bg-[#F8FAFC] border border-slate-200 rounded-md text-xs"
+                          className="h-8 px-2 bg-slate-900/90 text-white border border-white/20 rounded-md text-xs"
                         >
-                          <option value="replied">Mark Replied</option>
-                          <option value="quoted">Mark Quoted</option>
-                          <option value="accepted">Mark Accepted</option>
-                          <option value="completed">Mark Completed</option>
+                          <option value="replied" className="bg-slate-900 text-white">Mark Replied</option>
+                          <option value="quoted" className="bg-slate-900 text-white">Mark Quoted</option>
+                          <option value="accepted" className="bg-slate-900 text-white">Mark Accepted</option>
+                          <option value="completed" className="bg-slate-900 text-white">Mark Completed</option>
                         </select>
                       </div>
 
-                      <div className="p-4 space-y-3 flex-1 max-h-[300px] overflow-y-auto bg-[#F8FAFC]">
+                      <div className="p-4 space-y-3 flex-1 max-h-[300px] overflow-y-auto bg-slate-900/50">
                         {activeInquiry.messages.map((msg) => {
                           const isMine = msg.senderId === user.id;
                           return (
@@ -461,7 +494,7 @@ export default function ProviderDashboardPage() {
                                 className={`max-w-[85%] rounded-xl px-3.5 py-2.5 text-sm ${
                                   isMine
                                     ? 'bg-[#0F766E] text-white'
-                                    : 'bg-white border border-slate-200 text-[#0F172A]'
+                                    : 'bg-slate-900/85 border border-white/15 text-white'
                                 }`}
                               >
                                 <p className="text-[11px] opacity-75 mb-0.5">
@@ -476,7 +509,7 @@ export default function ProviderDashboardPage() {
 
                       <form
                         onSubmit={handleSendReply}
-                        className="p-3 border-t border-slate-200 flex gap-2 bg-white"
+                        className="p-3 border-t border-white/15 flex gap-2 bg-slate-950/74"
                       >
                         <input
                           type="text"
@@ -484,7 +517,7 @@ export default function ProviderDashboardPage() {
                           value={replyText}
                           onChange={(e) => setReplyText(e.target.value)}
                           placeholder="Reply with availability or quote breakdown..."
-                          className="flex-1 h-10 px-3 bg-[#F8FAFC] border border-slate-200 rounded-lg text-sm"
+                          className="flex-1 h-10 px-3 bg-white/95 text-[#0F172A] placeholder:text-slate-500 border border-white/25 rounded-lg text-sm"
                         />
                         <button
                           type="submit"
@@ -502,11 +535,11 @@ export default function ProviderDashboardPage() {
           </section>
 
           {/* Open Client Service Briefs Board */}
-          <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
-            <h2 className="text-lg font-bold text-[#0F172A]">
+          <section className="bg-slate-950/74 backdrop-blur-md border border-white/15 rounded-xl p-6 space-y-4">
+            <h2 className="text-lg font-bold text-white">
               Open Client Service Briefs
             </h2>
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-white/10">
               {openRequests
                 .filter((r) => r.status === 'open')
                 .map((reqItem) => (
@@ -515,17 +548,17 @@ export default function ProviderDashboardPage() {
                     className="py-3.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
                     <div>
-                      <p className="text-xs text-[#0F766E] font-medium">
+                      <p className="text-xs text-[#5EEAD4] font-medium">
                         {reqItem.categoryName} · {reqItem.location}
                       </p>
-                      <p className="text-sm font-semibold text-[#0F172A]">
+                      <p className="text-sm font-semibold text-white">
                         {reqItem.title}
                       </p>
-                      <p className="text-xs text-slate-600 mt-0.5 line-clamp-1">
+                      <p className="text-xs text-slate-200 mt-0.5 line-clamp-1">
                         {reqItem.description}
                       </p>
                     </div>
-                    <span className="text-sm font-bold text-[#0F172A] tabular-nums shrink-0">
+                    <span className="text-sm font-bold text-[#D4A017] tabular-nums shrink-0">
                       Budget: {formatNaira(reqItem.budgetNgn)}
                     </span>
                   </div>
@@ -540,11 +573,11 @@ export default function ProviderDashboardPage() {
         <div className="space-y-6">
           <form
             onSubmit={handleSaveProfile}
-            className="bg-white border border-slate-200 rounded-xl p-6 space-y-4"
+            className="bg-slate-950/74 backdrop-blur-md border border-white/15 rounded-xl p-6 space-y-4"
           >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/15">
               <div className="flex items-center gap-4">
-                <div className="relative w-16 h-16 rounded-xl overflow-hidden border border-slate-200 bg-slate-100 shrink-0">
+                <div className="relative w-16 h-16 rounded-xl overflow-hidden border border-white/20 bg-slate-900 shrink-0">
                   <SmartImage
                     src={provider.avatarUrl}
                     alt={provider.fullName}
@@ -554,7 +587,7 @@ export default function ProviderDashboardPage() {
                   />
                 </div>
                 <div>
-                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#F8FAFC] hover:bg-slate-100 border border-slate-200 rounded-lg text-xs font-semibold text-[#0F172A] cursor-pointer">
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-900/80 hover:bg-slate-800 border border-white/20 rounded-lg text-xs font-semibold text-white cursor-pointer transition-colors">
                     <Upload className="w-3.5 h-3.5" aria-hidden="true" />
                     {uploadingImage ? 'Uploading...' : 'Upload Portrait'}
                     <input
@@ -571,7 +604,7 @@ export default function ProviderDashboardPage() {
                       }}
                     />
                   </label>
-                  <p className="text-[11px] text-slate-500 mt-1">
+                  <p className="text-[11px] text-slate-300 mt-1">
                     JPEG, PNG or WebP up to 5MB
                   </p>
                 </div>
@@ -580,7 +613,7 @@ export default function ProviderDashboardPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-200 mb-1">
                   Business / Studio Name
                 </label>
                 <input
@@ -588,17 +621,17 @@ export default function ProviderDashboardPage() {
                   required
                   value={businessName}
                   onChange={(e) => setBusinessName(e.target.value)}
-                  className="w-full h-10 px-3 bg-[#F8FAFC] border border-slate-200 rounded-lg text-sm"
+                  className="w-full h-10 px-3 bg-white/95 text-[#0F172A] border border-white/25 rounded-lg text-sm"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-200 mb-1">
                   Category
                 </label>
                 <select
                   value={categorySlug}
                   onChange={(e) => setCategorySlug(e.target.value)}
-                  className="w-full h-10 px-3 bg-[#F8FAFC] border border-slate-200 rounded-lg text-sm"
+                  className="w-full h-10 px-3 bg-white/95 text-[#0F172A] border border-white/25 rounded-lg text-sm"
                 >
                   {SEED_CATEGORIES.map((c) => (
                     <option key={c.id} value={c.slug}>
@@ -611,13 +644,13 @@ export default function ProviderDashboardPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-200 mb-1">
                   Primary Location
                 </label>
                 <select
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
-                  className="w-full h-10 px-3 bg-[#F8FAFC] border border-slate-200 rounded-lg text-sm"
+                  className="w-full h-10 px-3 bg-white/95 text-[#0F172A] border border-white/25 rounded-lg text-sm"
                 >
                   {LAGOS_LOCATIONS.filter((l) => l !== 'All Lagos & Nigeria').map(
                     (loc) => (
@@ -629,7 +662,7 @@ export default function ProviderDashboardPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-200 mb-1">
                   Starting Fee (₦)
                 </label>
                 <input
@@ -638,13 +671,13 @@ export default function ProviderDashboardPage() {
                   min={1000}
                   value={startingPrice}
                   onChange={(e) => setStartingPrice(e.target.value)}
-                  className="w-full h-10 px-3 bg-[#F8FAFC] border border-slate-200 rounded-lg text-sm tabular-nums"
+                  className="w-full h-10 px-3 bg-white/95 text-[#0F172A] border border-white/25 rounded-lg text-sm tabular-nums"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-200 mb-1">
                 Professional Headline
               </label>
               <input
@@ -652,24 +685,24 @@ export default function ProviderDashboardPage() {
                 required
                 value={headline}
                 onChange={(e) => setHeadline(e.target.value)}
-                className="w-full h-10 px-3 bg-[#F8FAFC] border border-slate-200 rounded-lg text-sm"
+                className="w-full h-10 px-3 bg-white/95 text-[#0F172A] border border-white/25 rounded-lg text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-200 mb-1">
                 Skills (comma separated)
               </label>
               <input
                 type="text"
                 value={skillsText}
                 onChange={(e) => setSkillsText(e.target.value)}
-                className="w-full h-10 px-3 bg-[#F8FAFC] border border-slate-200 rounded-lg text-sm"
+                className="w-full h-10 px-3 bg-white/95 text-[#0F172A] border border-white/25 rounded-lg text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-200 mb-1">
                 Practice Bio
               </label>
               <textarea
@@ -677,12 +710,12 @@ export default function ProviderDashboardPage() {
                 required
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
-                className="w-full p-3 bg-[#F8FAFC] border border-slate-200 rounded-lg text-sm"
+                className="w-full p-3 bg-white/95 text-[#0F172A] border border-white/25 rounded-lg text-sm"
               />
             </div>
 
             {profileNotice && (
-              <p className="text-xs font-medium text-[#0F766E]">{profileNotice}</p>
+              <p className="text-xs font-medium text-[#5EEAD4]">{profileNotice}</p>
             )}
 
             <button
@@ -695,17 +728,17 @@ export default function ProviderDashboardPage() {
           </form>
 
           {/* Service Rate Card */}
-          <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
-            <h2 className="text-lg font-bold text-[#0F172A]">Service Rate Card</h2>
-            <div className="divide-y divide-slate-100">
+          <section className="bg-slate-950/74 backdrop-blur-md border border-white/15 rounded-xl p-6 space-y-5">
+            <h2 className="text-lg font-bold text-white">Service Rate Card</h2>
+            <div className="divide-y divide-white/10">
               {provider.services.map((srv) => (
                 <div
                   key={srv.id}
                   className="py-3 flex items-center justify-between gap-4"
                 >
                   <div>
-                    <p className="text-sm font-semibold text-[#0F172A]">{srv.title}</p>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-sm font-semibold text-white">{srv.title}</p>
+                    <p className="text-xs text-slate-300">
                       {formatNaira(srv.priceNgn)} · {srv.deliveryEstimate}
                     </p>
                   </div>
@@ -713,7 +746,7 @@ export default function ProviderDashboardPage() {
                     type="button"
                     onClick={() => patchProvider({ removeServiceId: srv.id })}
                     aria-label={`Delete ${srv.title}`}
-                    className="p-2 text-slate-400 hover:text-red-600 rounded-lg"
+                    className="p-2 text-slate-400 hover:text-red-300 rounded-lg"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -723,7 +756,7 @@ export default function ProviderDashboardPage() {
 
             <form
               onSubmit={handleAddService}
-              className="pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-3"
+              className="pt-4 border-t border-white/15 grid grid-cols-1 sm:grid-cols-2 gap-3"
             >
               <input
                 type="text"
@@ -731,7 +764,7 @@ export default function ProviderDashboardPage() {
                 value={srvTitle}
                 onChange={(e) => setSrvTitle(e.target.value)}
                 placeholder="New service title"
-                className="h-10 px-3 bg-[#F8FAFC] border border-slate-200 rounded-lg text-sm"
+                className="h-10 px-3 bg-white/95 text-[#0F172A] placeholder:text-slate-500 border border-white/25 rounded-lg text-sm"
               />
               <input
                 type="number"
@@ -740,7 +773,7 @@ export default function ProviderDashboardPage() {
                 value={srvPrice}
                 onChange={(e) => setSrvPrice(e.target.value)}
                 placeholder="Price in ₦"
-                className="h-10 px-3 bg-[#F8FAFC] border border-slate-200 rounded-lg text-sm tabular-nums"
+                className="h-10 px-3 bg-white/95 text-[#0F172A] placeholder:text-slate-500 border border-white/25 rounded-lg text-sm tabular-nums"
               />
               <input
                 type="text"
@@ -748,7 +781,7 @@ export default function ProviderDashboardPage() {
                 value={srvDesc}
                 onChange={(e) => setSrvDesc(e.target.value)}
                 placeholder="Brief deliverable scope"
-                className="h-10 px-3 bg-[#F8FAFC] border border-slate-200 rounded-lg text-sm"
+                className="h-10 px-3 bg-white/95 text-[#0F172A] placeholder:text-slate-500 border border-white/25 rounded-lg text-sm"
               />
               <div className="flex gap-2">
                 <input
@@ -757,11 +790,11 @@ export default function ProviderDashboardPage() {
                   value={srvDelivery}
                   onChange={(e) => setSrvDelivery(e.target.value)}
                   placeholder="Turnaround (e.g., 5 days)"
-                  className="flex-1 h-10 px-3 bg-[#F8FAFC] border border-slate-200 rounded-lg text-sm"
+                  className="flex-1 h-10 px-3 bg-white/95 text-[#0F172A] placeholder:text-slate-500 border border-white/25 rounded-lg text-sm"
                 />
                 <button
                   type="submit"
-                  className="px-4 h-10 bg-[#0F172A] text-white text-xs font-semibold rounded-lg whitespace-nowrap"
+                  className="px-4 h-10 bg-[#0F766E] hover:bg-[#0D5E58] text-white text-xs font-semibold rounded-lg whitespace-nowrap"
                 >
                   Add Service
                 </button>
@@ -776,15 +809,15 @@ export default function ProviderDashboardPage() {
         <div className="space-y-6">
           <form
             onSubmit={handleAddPortfolio}
-            className="bg-white border border-slate-200 rounded-xl p-6 space-y-4"
+            className="bg-slate-950/74 backdrop-blur-md border border-white/15 rounded-xl p-6 space-y-4"
           >
-            <h2 className="text-lg font-bold text-[#0F172A]">
+            <h2 className="text-lg font-bold text-white">
               Add Portfolio Case Study
             </h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-200 mb-1">
                   Project Title
                 </label>
                 <input
@@ -793,12 +826,12 @@ export default function ProviderDashboardPage() {
                   value={portTitle}
                   onChange={(e) => setPortTitle(e.target.value)}
                   placeholder="e.g., Ikoyi Duplex Joinery & Lighting"
-                  className="w-full h-10 px-3 bg-[#F8FAFC] border border-slate-200 rounded-lg text-sm"
+                  className="w-full h-10 px-3 bg-white/95 text-[#0F172A] placeholder:text-slate-500 border border-white/25 rounded-lg text-sm"
                 />
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-200 mb-1">
                     Location
                   </label>
                   <input
@@ -806,11 +839,11 @@ export default function ProviderDashboardPage() {
                     required
                     value={portLocation}
                     onChange={(e) => setPortLocation(e.target.value)}
-                    className="w-full h-10 px-3 bg-[#F8FAFC] border border-slate-200 rounded-lg text-sm"
+                    className="w-full h-10 px-3 bg-white/95 text-[#0F172A] border border-white/25 rounded-lg text-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-200 mb-1">
                     Year
                   </label>
                   <input
@@ -818,14 +851,14 @@ export default function ProviderDashboardPage() {
                     required
                     value={portYear}
                     onChange={(e) => setPortYear(e.target.value)}
-                    className="w-full h-10 px-3 bg-[#F8FAFC] border border-slate-200 rounded-lg text-sm tabular-nums"
+                    className="w-full h-10 px-3 bg-white/95 text-[#0F172A] border border-white/25 rounded-lg text-sm tabular-nums"
                   />
                 </div>
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-200 mb-1">
                 Project Summary
               </label>
               <textarea
@@ -834,12 +867,12 @@ export default function ProviderDashboardPage() {
                 value={portDesc}
                 onChange={(e) => setPortDesc(e.target.value)}
                 placeholder="Describe materials, engineering scope, and outcome..."
-                className="w-full p-3 bg-[#F8FAFC] border border-slate-200 rounded-lg text-sm"
+                className="w-full p-3 bg-white/95 text-[#0F172A] placeholder:text-slate-500 border border-white/25 rounded-lg text-sm"
               />
             </div>
 
             <div className="flex flex-wrap items-center gap-4">
-              <label className="inline-flex items-center gap-2 px-4 py-2 bg-[#F8FAFC] hover:bg-slate-100 border border-slate-200 rounded-lg text-xs font-semibold text-[#0F172A] cursor-pointer">
+              <label className="inline-flex items-center gap-2 px-4 py-2 bg-slate-900/80 hover:bg-slate-800 border border-white/20 rounded-lg text-xs font-semibold text-white cursor-pointer transition-colors">
                 <Upload className="w-4 h-4" aria-hidden="true" />
                 {uploadingImage ? 'Uploading Image...' : 'Upload Project Photo'}
                 <input
@@ -855,7 +888,7 @@ export default function ProviderDashboardPage() {
                 />
               </label>
               {portImageUrl && (
-                <span className="text-xs font-medium text-[#0F766E]">
+                <span className="text-xs font-medium text-[#5EEAD4]">
                   Image ready for publish
                 </span>
               )}
@@ -873,9 +906,9 @@ export default function ProviderDashboardPage() {
             {provider.portfolio.map((item) => (
               <div
                 key={item.id}
-                className="bg-white border border-slate-200 rounded-xl overflow-hidden"
+                className="bg-slate-950/74 backdrop-blur-md border border-white/15 rounded-xl overflow-hidden"
               >
-                <div className="relative aspect-[4/3] bg-slate-100">
+                <div className="relative aspect-[4/3] bg-slate-900">
                   <SmartImage
                     src={item.imageUrl}
                     alt={item.title}
@@ -886,10 +919,10 @@ export default function ProviderDashboardPage() {
                 </div>
                 <div className="p-4 flex items-start justify-between gap-3">
                   <div>
-                    <h3 className="text-sm font-semibold text-[#0F172A]">
+                    <h3 className="text-sm font-semibold text-white">
                       {item.title}
                     </h3>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <p className="text-xs text-slate-300 mt-0.5">
                       {item.location} · {item.completedYear}
                     </p>
                   </div>
@@ -897,7 +930,7 @@ export default function ProviderDashboardPage() {
                     type="button"
                     onClick={() => patchProvider({ removePortfolioId: item.id })}
                     aria-label={`Remove ${item.title}`}
-                    className="p-1.5 text-slate-400 hover:text-red-600 rounded-lg"
+                    className="p-1.5 text-slate-400 hover:text-red-300 rounded-lg"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -910,20 +943,20 @@ export default function ProviderDashboardPage() {
 
       {/* TAB 4: VERIFICATION STATUS */}
       {activeTab === 'verification' && (
-        <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+        <section className="bg-slate-950/74 backdrop-blur-md border border-white/15 rounded-xl p-6 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/15">
             <div>
-              <h2 className="text-lg font-bold text-[#0F172A]">
+              <h2 className="text-lg font-bold text-white">
                 Identity & CAC Verification
               </h2>
-              <p className="text-sm text-slate-600 mt-0.5">
+              <p className="text-sm text-slate-200 mt-0.5">
                 Current status:{' '}
-                <span className="font-semibold capitalize text-[#0F766E]">
+                <span className="font-semibold capitalize text-[#5EEAD4]">
                   {provider.verificationStatus}
                 </span>
               </p>
               {provider.verificationNotes && (
-                <p className="text-xs text-slate-500 mt-1">
+                <p className="text-xs text-slate-300 mt-1">
                   Reviewer notes: {provider.verificationNotes}
                 </p>
               )}
@@ -932,14 +965,14 @@ export default function ProviderDashboardPage() {
               className={`w-10 h-10 ${
                 provider.verificationStatus === 'verified'
                   ? 'text-[#D4A017]'
-                  : 'text-slate-300'
+                  : 'text-slate-500'
               }`}
               aria-hidden="true"
             />
           </div>
 
           {provider.verificationStatus === 'verified' ? (
-            <p className="text-sm text-slate-700 leading-relaxed">
+            <p className="text-sm text-slate-200 leading-relaxed">
               Your SkillNest Verified badge is active across search results and your public
               profile. Keep your portfolio and Naira service rates updated to convert client
               inquiries.
@@ -948,13 +981,13 @@ export default function ProviderDashboardPage() {
             <form onSubmit={handleSubmitVerification} className="space-y-4 max-w-lg">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-200 mb-1">
                     Government ID Type
                   </label>
                   <select
                     value={idType}
                     onChange={(e) => setIdType(e.target.value as typeof idType)}
-                    className="w-full h-10 px-3 bg-[#F8FAFC] border border-slate-200 rounded-lg text-sm"
+                    className="w-full h-10 px-3 bg-white/95 text-[#0F172A] border border-white/25 rounded-lg text-sm"
                   >
                     <option value="NIN">NIN Slip / Card</option>
                     <option value="International Passport">International Passport</option>
@@ -963,7 +996,7 @@ export default function ProviderDashboardPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-200 mb-1">
                     Last 4 Digits of ID
                   </label>
                   <input
@@ -974,12 +1007,12 @@ export default function ProviderDashboardPage() {
                     value={idLastFour}
                     onChange={(e) => setIdLastFour(e.target.value)}
                     placeholder="4821"
-                    className="w-full h-10 px-3 bg-[#F8FAFC] border border-slate-200 rounded-lg text-sm font-mono tabular-nums"
+                    className="w-full h-10 px-3 bg-white/95 text-[#0F172A] placeholder:text-slate-500 border border-white/25 rounded-lg text-sm font-mono tabular-nums"
                   />
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-200 mb-1">
                   CAC RC / BN Number (Optional)
                 </label>
                 <input
@@ -987,7 +1020,7 @@ export default function ProviderDashboardPage() {
                   value={cacNumber}
                   onChange={(e) => setCacNumber(e.target.value)}
                   placeholder="RC-1489201"
-                  className="w-full h-10 px-3 bg-[#F8FAFC] border border-slate-200 rounded-lg text-sm"
+                  className="w-full h-10 px-3 bg-white/95 text-[#0F172A] placeholder:text-slate-500 border border-white/25 rounded-lg text-sm"
                 />
               </div>
               <button

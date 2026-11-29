@@ -10,9 +10,15 @@ import {
   Send,
 } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
+import { BackgroundSlideshow } from '@/components/BackgroundSlideshow';
 import { DashboardShell } from '@/components/DashboardShell';
 import { ProviderCard } from '@/components/ProviderCard';
-import { formatNaira, LAGOS_LOCATIONS, SEED_CATEGORIES } from '@/lib/constants';
+import {
+  formatNaira,
+  LAGOS_LOCATIONS,
+  SEED_CATEGORIES,
+  SITE_SLIDESHOW_SETS,
+} from '@/lib/constants';
 import { Inquiry, ProviderProfile, ServiceRequest } from '@/types';
 
 export default function ClientDashboardPage() {
@@ -175,27 +181,45 @@ export default function ClientDashboardPage() {
 
   if (authLoading || loading) {
     return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="h-64 bg-white border border-slate-200 rounded-xl animate-pulse" />
+      <div className="relative overflow-x-clip bg-[#0F172A] text-white min-h-[82vh] py-12">
+        <BackgroundSlideshow
+          slides={SITE_SLIDESHOW_SETS.dashboard}
+          intervalMs={5000}
+          priorityFirst
+          stickyViewport
+          scrimClassName="bg-gradient-to-r from-slate-950/74 via-[#0F172A]/62 to-slate-950/68"
+        />
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="h-64 bg-slate-950/74 backdrop-blur-md border border-white/15 rounded-xl animate-pulse" />
+        </div>
       </div>
     );
   }
 
   if (!user) {
     return (
-      <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-4">
-        <h1 className="text-2xl font-bold text-[#0F172A]">
-          Sign in to access your Client Workspace
-        </h1>
-        <p className="text-sm text-slate-600">
-          Manage your project requests, saved Lagos professionals, and quote messages.
-        </p>
-        <Link
-          href="/login?next=/dashboard/client"
-          className="inline-block px-6 py-3 bg-[#0F766E] text-white text-sm font-semibold rounded-lg"
-        >
-          Sign In
-        </Link>
+      <div className="relative overflow-x-clip bg-[#0F172A] text-white min-h-[82vh] py-20 px-4 flex items-center justify-center">
+        <BackgroundSlideshow
+          slides={SITE_SLIDESHOW_SETS.dashboard}
+          intervalMs={5000}
+          priorityFirst
+          stickyViewport
+          scrimClassName="bg-gradient-to-r from-slate-950/74 via-[#0F172A]/62 to-slate-950/68"
+        />
+        <div className="relative z-10 max-w-xl w-full mx-auto bg-slate-950/76 backdrop-blur-md border border-white/15 rounded-2xl p-8 text-center space-y-4">
+          <h1 className="text-2xl font-bold text-white">
+            Sign in to access your Client Workspace
+          </h1>
+          <p className="text-sm text-slate-200">
+            Manage your project requests, saved Lagos professionals, and quote messages.
+          </p>
+          <Link
+            href="/login?next=/dashboard/client"
+            className="inline-block px-6 py-3 bg-[#0F766E] hover:bg-[#0D5E58] text-white text-sm font-semibold rounded-lg transition-colors"
+          >
+            Sign In
+          </Link>
+        </div>
       </div>
     );
   }
@@ -231,21 +255,21 @@ export default function ClientDashboardPage() {
     >
       {/* Top KPI Row */}
       <div className="grid grid-cols-3 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs text-slate-500">Active Requests</p>
-          <p className="text-2xl font-bold text-[#0F172A] tabular-nums mt-1">
+        <div className="bg-slate-950/74 backdrop-blur-md border border-white/15 rounded-xl p-4">
+          <p className="text-xs text-slate-300">Active Requests</p>
+          <p className="text-2xl font-bold text-white tabular-nums mt-1">
             {requests.filter((r) => r.status === 'open' || r.status === 'in_review').length}
           </p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs text-slate-500">Message Threads</p>
-          <p className="text-2xl font-bold text-[#0F172A] tabular-nums mt-1">
+        <div className="bg-slate-950/74 backdrop-blur-md border border-white/15 rounded-xl p-4">
+          <p className="text-xs text-slate-300">Message Threads</p>
+          <p className="text-2xl font-bold text-white tabular-nums mt-1">
             {inquiries.length}
           </p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs text-slate-500">Saved Pros</p>
-          <p className="text-2xl font-bold text-[#0F172A] tabular-nums mt-1">
+        <div className="bg-slate-950/74 backdrop-blur-md border border-white/15 rounded-xl p-4">
+          <p className="text-xs text-slate-300">Saved Pros</p>
+          <p className="text-2xl font-bold text-white tabular-nums mt-1">
             {savedProviders.length}
           </p>
         </div>
@@ -253,11 +277,11 @@ export default function ClientDashboardPage() {
 
       {/* TAB 1: SERVICE REQUESTS */}
       {activeTab === 'requests' && (
-        <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-6">
+        <section className="bg-slate-950/74 backdrop-blur-md border border-white/15 rounded-xl p-6 space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h2 className="text-lg font-bold text-[#0F172A]">Service Requests</h2>
-              <p className="text-xs text-slate-500">
+              <h2 className="text-lg font-bold text-white">Service Requests</h2>
+              <p className="text-xs text-slate-300">
                 Publish a project brief to receive quotes from verified providers.
               </p>
             </div>
@@ -274,14 +298,14 @@ export default function ClientDashboardPage() {
           {showNewRequest && (
             <form
               onSubmit={handleCreateRequest}
-              className="p-5 bg-[#F8FAFC] border border-slate-200 rounded-xl space-y-4"
+              className="p-5 bg-slate-900/75 border border-white/15 rounded-xl space-y-4"
             >
-              <h3 className="text-sm font-bold text-[#0F172A]">
+              <h3 className="text-sm font-bold text-white">
                 Create New Project Brief
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-200 mb-1">
                     Request Title
                   </label>
                   <input
@@ -290,17 +314,17 @@ export default function ClientDashboardPage() {
                     value={reqTitle}
                     onChange={(e) => setReqTitle(e.target.value)}
                     placeholder="e.g., 5kVA Solar Inverter Setup in Lekki"
-                    className="w-full h-10 px-3 bg-white border border-slate-200 rounded-lg text-sm"
+                    className="w-full h-10 px-3 bg-white/95 text-[#0F172A] placeholder:text-slate-500 border border-white/25 rounded-lg text-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-200 mb-1">
                     Category
                   </label>
                   <select
                     value={reqCategory}
                     onChange={(e) => setReqCategory(e.target.value)}
-                    className="w-full h-10 px-3 bg-white border border-slate-200 rounded-lg text-sm"
+                    className="w-full h-10 px-3 bg-white/95 text-[#0F172A] border border-white/25 rounded-lg text-sm"
                   >
                     {SEED_CATEGORIES.map((c) => (
                       <option key={c.id} value={c.slug}>
@@ -313,13 +337,13 @@ export default function ClientDashboardPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-200 mb-1">
                     Location
                   </label>
                   <select
                     value={reqLocation}
                     onChange={(e) => setReqLocation(e.target.value)}
-                    className="w-full h-10 px-3 bg-white border border-slate-200 rounded-lg text-sm"
+                    className="w-full h-10 px-3 bg-white/95 text-[#0F172A] border border-white/25 rounded-lg text-sm"
                   >
                     {LAGOS_LOCATIONS.filter((l) => l !== 'All Lagos & Nigeria').map(
                       (loc) => (
@@ -331,7 +355,7 @@ export default function ClientDashboardPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-200 mb-1">
                     Budget (₦)
                   </label>
                   <input
@@ -340,11 +364,11 @@ export default function ClientDashboardPage() {
                     min={5000}
                     value={reqBudget}
                     onChange={(e) => setReqBudget(e.target.value)}
-                    className="w-full h-10 px-3 bg-white border border-slate-200 rounded-lg text-sm tabular-nums"
+                    className="w-full h-10 px-3 bg-white/95 text-[#0F172A] border border-white/25 rounded-lg text-sm tabular-nums"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-200 mb-1">
                     Timeline
                   </label>
                   <select
@@ -352,7 +376,7 @@ export default function ClientDashboardPage() {
                     onChange={(e) =>
                       setReqUrgency(e.target.value as ServiceRequest['urgency'])
                     }
-                    className="w-full h-10 px-3 bg-white border border-slate-200 rounded-lg text-sm"
+                    className="w-full h-10 px-3 bg-white/95 text-[#0F172A] border border-white/25 rounded-lg text-sm"
                   >
                     <option value="immediate">Urgent (48 hours)</option>
                     <option value="this_week">This week</option>
@@ -363,7 +387,7 @@ export default function ClientDashboardPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-200 mb-1">
                   Detailed Scope
                 </label>
                 <textarea
@@ -372,11 +396,11 @@ export default function ClientDashboardPage() {
                   value={reqDesc}
                   onChange={(e) => setReqDesc(e.target.value)}
                   placeholder="Describe dimensions, access hours, or specific deliverables..."
-                  className="w-full p-3 bg-white border border-slate-200 rounded-lg text-sm"
+                  className="w-full p-3 bg-white/95 text-[#0F172A] placeholder:text-slate-500 border border-white/25 rounded-lg text-sm"
                 />
               </div>
 
-              {reqError && <p className="text-xs text-red-600">{reqError}</p>}
+              {reqError && <p className="text-xs text-red-300">{reqError}</p>}
 
               <button
                 type="submit"
@@ -390,46 +414,46 @@ export default function ClientDashboardPage() {
 
           {requests.length === 0 ? (
             <div className="py-10 text-center space-y-3">
-              <p className="text-sm text-slate-600">
+              <p className="text-sm text-slate-200">
                 You haven&apos;t posted any service requests yet.
               </p>
               <button
                 type="button"
                 onClick={() => setShowNewRequest(true)}
-                className="px-4 py-2 bg-[#0F766E] text-white text-xs font-semibold rounded-lg"
+                className="px-4 py-2 bg-[#0F766E] hover:bg-[#0D5E58] text-white text-xs font-semibold rounded-lg"
               >
                 Create Your First Request
               </button>
             </div>
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-white/10">
               {requests.map((reqItem) => (
                 <div
                   key={reqItem.id}
                   className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
                   <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                      <span className="font-semibold text-[#0F766E]">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
+                      <span className="font-semibold text-[#5EEAD4]">
                         {reqItem.categoryName}
                       </span>
                       <span aria-hidden="true">·</span>
                       <span>{reqItem.location}</span>
                       <span aria-hidden="true">·</span>
-                      <span className="capitalize font-medium text-slate-700">
+                      <span className="capitalize font-medium text-slate-100">
                         Status: {reqItem.status.replace('_', ' ')}
                       </span>
                     </div>
-                    <h3 className="text-base font-semibold text-[#0F172A]">
+                    <h3 className="text-base font-semibold text-white">
                       {reqItem.title}
                     </h3>
-                    <p className="text-sm text-slate-600 line-clamp-2">
+                    <p className="text-sm text-slate-200 line-clamp-2">
                       {reqItem.description}
                     </p>
                   </div>
 
                   <div className="flex sm:flex-col items-end justify-between gap-2 shrink-0">
-                    <span className="text-sm font-bold text-[#0F172A] tabular-nums">
+                    <span className="text-sm font-bold text-[#D4A017] tabular-nums">
                       {formatNaira(reqItem.budgetNgn)}
                     </span>
                     <div className="flex items-center gap-2">
@@ -437,7 +461,7 @@ export default function ClientDashboardPage() {
                         <button
                           type="button"
                           onClick={() => handleRequestStatus(reqItem.id, 'completed')}
-                          className="text-xs font-medium text-[#0F766E] hover:underline"
+                          className="text-xs font-medium text-[#5EEAD4] hover:underline"
                         >
                           Mark Completed
                         </button>
@@ -446,7 +470,7 @@ export default function ClientDashboardPage() {
                         <button
                           type="button"
                           onClick={() => handleRequestStatus(reqItem.id, 'cancelled')}
-                          className="text-xs font-medium text-slate-500 hover:text-red-600"
+                          className="text-xs font-medium text-slate-300 hover:text-red-300"
                         >
                           Cancel
                         </button>
@@ -462,23 +486,23 @@ export default function ClientDashboardPage() {
 
       {/* TAB 2: MESSAGES */}
       {activeTab === 'messages' && (
-        <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <section className="bg-slate-950/74 backdrop-blur-md border border-white/15 rounded-xl overflow-hidden">
           {inquiries.length === 0 ? (
             <div className="p-10 text-center space-y-3">
-              <p className="text-sm text-slate-600">
+              <p className="text-sm text-slate-200">
                 No active inquiry threads yet. Browse professionals and send your first
                 project inquiry.
               </p>
               <Link
                 href="/browse"
-                className="inline-block px-4 py-2 bg-[#0F766E] text-white text-xs font-semibold rounded-lg"
+                className="inline-block px-4 py-2 bg-[#0F766E] hover:bg-[#0D5E58] text-white text-xs font-semibold rounded-lg"
               >
                 Browse Professionals
               </Link>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-12 min-h-[420px]">
-              <div className="md:col-span-5 border-b md:border-b-0 md:border-r border-slate-200 divide-y divide-slate-100">
+              <div className="md:col-span-5 border-b md:border-b-0 md:border-r border-white/15 divide-y divide-white/10">
                 {inquiries.map((inq) => (
                   <button
                     key={inq.id}
@@ -486,17 +510,17 @@ export default function ClientDashboardPage() {
                     onClick={() => setSelectedInquiryId(inq.id)}
                     className={`w-full p-4 text-left transition-colors ${
                       inq.id === selectedInquiryId
-                        ? 'bg-teal-50/60'
-                        : 'hover:bg-slate-50'
+                        ? 'bg-[#0F766E]/25'
+                        : 'hover:bg-white/5'
                     }`}
                   >
-                    <p className="text-xs font-medium text-[#0F766E]">
+                    <p className="text-xs font-medium text-[#5EEAD4]">
                       {inq.providerBusiness}
                     </p>
-                    <p className="text-sm font-semibold text-[#0F172A] truncate mt-0.5">
+                    <p className="text-sm font-semibold text-white truncate mt-0.5">
                       {inq.subject}
                     </p>
-                    <p className="text-xs text-slate-500 mt-1 capitalize">
+                    <p className="text-xs text-slate-300 mt-1 capitalize">
                       {inq.status} · {inq.messages.length} messages
                     </p>
                   </button>
@@ -506,24 +530,24 @@ export default function ClientDashboardPage() {
               <div className="md:col-span-7 flex flex-col justify-between">
                 {activeInquiry ? (
                   <>
-                    <div className="p-4 border-b border-slate-200 flex items-center justify-between gap-3">
+                    <div className="p-4 border-b border-white/15 flex items-center justify-between gap-3">
                       <div>
-                        <h3 className="text-sm font-bold text-[#0F172A]">
+                        <h3 className="text-sm font-bold text-white">
                           {activeInquiry.subject}
                         </h3>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs text-slate-300">
                           With {activeInquiry.providerName} · {activeInquiry.location}
                         </p>
                       </div>
                       <Link
                         href={`/providers/${activeInquiry.providerId}`}
-                        className="text-xs font-semibold text-[#0F766E] hover:underline shrink-0"
+                        className="text-xs font-semibold text-[#5EEAD4] hover:underline shrink-0"
                       >
                         View Pro
                       </Link>
                     </div>
 
-                    <div className="p-4 space-y-3 flex-1 max-h-[300px] overflow-y-auto bg-[#F8FAFC]">
+                    <div className="p-4 space-y-3 flex-1 max-h-[300px] overflow-y-auto bg-slate-900/50">
                       {activeInquiry.messages.map((msg) => {
                         const isMine = msg.senderId === user.id;
                         return (
@@ -537,7 +561,7 @@ export default function ClientDashboardPage() {
                               className={`max-w-[85%] rounded-xl px-3.5 py-2.5 text-sm ${
                                 isMine
                                   ? 'bg-[#0F766E] text-white'
-                                  : 'bg-white border border-slate-200 text-[#0F172A]'
+                                  : 'bg-slate-900/85 border border-white/15 text-white'
                               }`}
                             >
                               <p className="text-[11px] opacity-75 mb-0.5">
@@ -552,7 +576,7 @@ export default function ClientDashboardPage() {
 
                     <form
                       onSubmit={handleSendReply}
-                      className="p-3 border-t border-slate-200 flex gap-2 bg-white"
+                      className="p-3 border-t border-white/15 flex gap-2 bg-slate-950/74"
                     >
                       <input
                         type="text"
@@ -560,7 +584,7 @@ export default function ClientDashboardPage() {
                         value={replyText}
                         onChange={(e) => setReplyText(e.target.value)}
                         placeholder="Write a reply..."
-                        className="flex-1 h-10 px-3 bg-[#F8FAFC] border border-slate-200 rounded-lg text-sm"
+                        className="flex-1 h-10 px-3 bg-white/95 text-[#0F172A] placeholder:text-slate-500 border border-white/25 rounded-lg text-sm"
                       />
                       <button
                         type="submit"
@@ -573,7 +597,7 @@ export default function ClientDashboardPage() {
                     </form>
                   </>
                 ) : (
-                  <div className="p-8 text-sm text-slate-500">
+                  <div className="p-8 text-sm text-slate-300">
                     Select a conversation on the left.
                   </div>
                 )}
@@ -587,14 +611,14 @@ export default function ClientDashboardPage() {
       {activeTab === 'saved' && (
         <section className="space-y-4">
           {savedProviders.length === 0 ? (
-            <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-3">
-              <p className="text-sm text-slate-600">
+            <div className="bg-slate-950/74 backdrop-blur-md border border-white/15 rounded-xl p-10 text-center space-y-3">
+              <p className="text-sm text-slate-200">
                 You have no saved providers yet. Bookmark professionals while browsing to
                 compare quotes later.
               </p>
               <Link
                 href="/browse"
-                className="inline-block px-4 py-2 bg-[#0F766E] text-white text-xs font-semibold rounded-lg"
+                className="inline-block px-4 py-2 bg-[#0F766E] hover:bg-[#0D5E58] text-white text-xs font-semibold rounded-lg"
               >
                 Explore Directory
               </Link>
@@ -607,6 +631,7 @@ export default function ClientDashboardPage() {
                   provider={provider}
                   isSaved
                   onToggleSave={handleToggleSave}
+                  variant="dark"
                 />
               ))}
             </div>

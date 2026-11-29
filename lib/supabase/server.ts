@@ -1,6 +1,6 @@
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { createServerClient } from '@supabase/ssr';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { getSupabasePublicConfig } from '@/lib/supabase/config';
 
 export function isSupabaseServerConfigured(): boolean {
@@ -13,7 +13,9 @@ export async function createServerSupabaseClient() {
     return null;
   }
 
-  const cookieStore = await cookies();
+  const [cookieStore, headerList] = await Promise.all([cookies(), headers()]);
+  const forwardedProto = headerList.get('x-forwarded-proto') || '';
+  const isHttps = forwardedProto.includes('https') || process.env.NODE_ENV === 'production';
 
   return createServerClient(config.url, config.anonKey, {
     cookies: {
@@ -23,12 +25,35 @@ export async function createServerSupabaseClient() {
       setAll(cookiesToSet) {
         try {
           cookiesToSet.forEach(({ name, value, options }) =>
-            cookieStore.set(name, value, options)
+            cookieStore.set(name, value, {
+              ...options,
+              secure: isHttps || Boolean(options?.secure),
+              sameSite: isHttps ? 'none' : (options?.sameSite ?? 'lax'),
+              ...(isHttps ? { partitioned: true } : {}),
+            })
           );
         } catch {
           // Server Component read-only cookie context
         }
       },
+    },
+  });
+}
+
+/**
+ * Implicit-flow client for signup and confirmation resends so email links
+ * verify cleanly even when opened in a different tab/browser outside the iframe.
+ */
+export function createSignupSupabaseClient() {
+  const config = getSupabasePublicConfig();
+  if (!config) {
+    return null;
+  }
+  return createSupabaseClient(config.url, config.anonKey, {
+    auth: {
+      flowType: 'implicit',
+      persistSession: false,
+      autoRefreshToken: false,
     },
   });
 }

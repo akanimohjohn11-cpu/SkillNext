@@ -14,6 +14,7 @@ interface BackgroundSlideshowProps {
   scrimClassName?: string;
   priorityFirst?: boolean;
   quality?: number;
+  stickyViewport?: boolean;
 }
 
 export function BackgroundSlideshow({
@@ -22,6 +23,7 @@ export function BackgroundSlideshow({
   scrimClassName = 'bg-slate-950/70',
   priorityFirst = false,
   quality = 80,
+  stickyViewport = false,
 }: BackgroundSlideshowProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [prevIndex, setPrevIndex] = useState<number | null>(null);
@@ -49,8 +51,8 @@ export function BackgroundSlideshow({
 
   const nextIndex = (activeIndex + 1) % slides.length;
 
-  return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+  const framesContent = (
+    <>
       {slides.map((slide, idx) => {
         const isActive = idx === activeIndex;
         const isPrev = idx === prevIndex;
@@ -65,7 +67,7 @@ export function BackgroundSlideshow({
           <div
             key={slide.src}
             className={`absolute inset-0 transition-opacity duration-1000 ease-out ${
-              isActive ? 'opacity-100 z-[1]' : 'opacity-0 z-0'
+              isActive ? 'opacity-80 z-[1]' : 'opacity-0 z-0'
             }`}
           >
             <Image
@@ -84,6 +86,22 @@ export function BackgroundSlideshow({
         );
       })}
       <div className={`absolute inset-0 z-[2] ${scrimClassName}`} />
+    </>
+  );
+
+  if (stickyViewport) {
+    return (
+      <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+        <div className="sticky top-0 h-screen w-full overflow-hidden">
+          {framesContent}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+      {framesContent}
     </div>
   );
 }

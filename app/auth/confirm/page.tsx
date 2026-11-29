@@ -5,6 +5,8 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { CheckCircle2, Loader2, MailCheck, ShieldAlert } from 'lucide-react';
 import { Suspense, useEffect, useState } from 'react';
 import { useAuth } from '@/components/AuthProvider';
+import { BackgroundSlideshow } from '@/components/BackgroundSlideshow';
+import { SITE_SLIDESHOW_SETS } from '@/lib/constants';
 
 function AuthConfirmContent() {
   const router = useRouter();
@@ -189,44 +191,44 @@ function AuthConfirmContent() {
   };
 
   return (
-    <div className="max-w-md w-full mx-auto bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-6 shadow-xs">
+    <div className="max-w-md w-full mx-auto bg-slate-950/76 backdrop-blur-md border border-white/15 rounded-2xl p-6 sm:p-8 space-y-6 shadow-2xl">
       {status === 'verifying' && (
         <div className="text-center space-y-4 py-6">
-          <div className="w-12 h-12 rounded-2xl bg-teal-50 text-[#0F766E] flex items-center justify-center mx-auto">
+          <div className="w-12 h-12 rounded-2xl bg-[#0F766E]/25 border border-[#14B8A6]/40 text-[#5EEAD4] flex items-center justify-center mx-auto">
             <Loader2 className="w-6 h-6 animate-spin" aria-hidden="true" />
           </div>
-          <h1 className="text-xl font-bold text-[#0F172A]">Confirming your email</h1>
-          <p className="text-sm text-slate-600">{message}</p>
+          <h1 className="text-xl font-bold text-white">Confirming your email</h1>
+          <p className="text-sm text-slate-300">{message}</p>
         </div>
       )}
 
       {status === 'success' && (
         <div className="text-center space-y-4 py-6">
-          <div className="w-12 h-12 rounded-2xl bg-teal-50 text-[#0F766E] flex items-center justify-center mx-auto">
+          <div className="w-12 h-12 rounded-2xl bg-[#0F766E]/25 border border-[#14B8A6]/40 text-[#5EEAD4] flex items-center justify-center mx-auto">
             <CheckCircle2 className="w-6 h-6" aria-hidden="true" />
           </div>
-          <h1 className="text-xl font-bold text-[#0F172A]">Account confirmed</h1>
-          <p className="text-sm text-slate-600">{message}</p>
+          <h1 className="text-xl font-bold text-white">Account confirmed</h1>
+          <p className="text-sm text-slate-300">{message}</p>
         </div>
       )}
 
       {status === 'fallback' && (
         <div className="space-y-5">
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-50 text-[#D4A017] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-[#D4A017]/40 text-[#D4A017] flex items-center justify-center shrink-0">
               <ShieldAlert className="w-5 h-5" aria-hidden="true" />
             </div>
             <div>
-              <h1 className="text-lg font-bold text-[#0F172A]">
+              <h1 className="text-lg font-bold text-white">
                 Complete SkillNest Email Verification
               </h1>
-              <p className="text-xs text-slate-600 mt-1 leading-relaxed">{message}</p>
+              <p className="text-xs text-slate-300 mt-1 leading-relaxed">{message}</p>
             </div>
           </div>
 
-          <form onSubmit={handleOtpConfirm} className="space-y-3 pt-2 border-t border-slate-100">
+          <form onSubmit={handleOtpConfirm} className="space-y-3 pt-2 border-t border-white/10">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-200 mb-1">
                 Registered Email
               </label>
               <input
@@ -235,11 +237,11 @@ function AuthConfirmContent() {
                 value={otpEmail}
                 onChange={(e) => setOtpEmail(e.target.value)}
                 placeholder="you@domain.ng"
-                className="w-full h-11 px-3 bg-[#F8FAFC] border border-slate-200 rounded-lg text-sm"
+                className="w-full h-11 px-3 bg-white/95 border border-white/25 rounded-xl text-sm text-[#0F172A] placeholder:text-slate-500"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-200 mb-1">
                 6-Digit Verification Code (from email)
               </label>
               <input
@@ -248,17 +250,17 @@ function AuthConfirmContent() {
                 value={otpCode}
                 onChange={(e) => setOtpCode(e.target.value)}
                 placeholder="e.g., 482910"
-                className="w-full h-11 px-3 bg-[#F8FAFC] border border-slate-200 rounded-lg text-sm tabular-nums tracking-wider"
+                className="w-full h-11 px-3 bg-white/95 border border-white/25 rounded-xl text-sm text-[#0F172A] tabular-nums tracking-wider"
               />
             </div>
 
             {otpError && (
-              <p className="text-xs font-medium text-red-600 bg-red-50 border border-red-200 rounded-lg p-2.5">
+              <p className="text-xs font-medium text-red-200 bg-red-500/20 border border-red-400/40 rounded-xl p-2.5">
                 {otpError}
               </p>
             )}
             {resendMessage && (
-              <p className="text-xs font-medium text-[#0F766E] bg-teal-50 border border-teal-200 rounded-lg p-2.5">
+              <p className="text-xs font-medium text-[#5EEAD4] bg-teal-500/20 border border-[#14B8A6]/40 rounded-xl p-2.5">
                 {resendMessage}
               </p>
             )}
@@ -266,22 +268,22 @@ function AuthConfirmContent() {
             <button
               type="submit"
               disabled={otpSubmitting}
-              className="w-full py-2.5 bg-[#0F766E] hover:bg-[#0D5E58] text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-50 inline-flex items-center justify-center gap-2"
+              className="w-full py-2.5 bg-[#0F766E] hover:bg-[#14B8A6] text-white text-sm font-semibold rounded-xl transition-colors disabled:opacity-50 inline-flex items-center justify-center gap-2"
             >
               <MailCheck className="w-4 h-4" aria-hidden="true" />
               {otpSubmitting ? 'Verifying Code...' : 'Confirm & Continue'}
             </button>
           </form>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10 text-xs">
             <button
               type="button"
               onClick={handleResend}
-              className="font-semibold text-[#0F766E] hover:underline"
+              className="font-semibold text-[#5EEAD4] hover:underline"
             >
               Resend confirmation email
             </button>
-            <Link href="/login" className="font-semibold text-[#0F172A] hover:text-[#0F766E]">
+            <Link href="/login" className="font-semibold text-white hover:text-[#5EEAD4]">
               Already confirmed? Sign in →
             </Link>
           </div>
@@ -293,14 +295,23 @@ function AuthConfirmContent() {
 
 export default function AuthConfirmPage() {
   return (
-    <div className="bg-[#F8FAFC] min-h-[80vh] py-16 px-4 sm:px-6 flex items-center">
-      <Suspense
-        fallback={
-          <div className="max-w-md w-full mx-auto h-64 bg-white rounded-2xl border border-slate-200 animate-pulse" />
-        }
-      >
-        <AuthConfirmContent />
-      </Suspense>
+    <div className="relative overflow-x-clip bg-[#0F172A] text-white min-h-[80vh] py-16 px-4 sm:px-6 flex items-center">
+      <BackgroundSlideshow
+        slides={SITE_SLIDESHOW_SETS.auth}
+        intervalMs={5000}
+        priorityFirst
+        stickyViewport
+        scrimClassName="bg-gradient-to-r from-slate-950/74 via-[#0F172A]/62 to-slate-950/68"
+      />
+      <div className="relative z-10 w-full">
+        <Suspense
+          fallback={
+            <div className="max-w-md w-full mx-auto h-64 bg-slate-950/76 rounded-2xl border border-white/15 animate-pulse" />
+          }
+        >
+          <AuthConfirmContent />
+        </Suspense>
+      </div>
     </div>
   );
 }

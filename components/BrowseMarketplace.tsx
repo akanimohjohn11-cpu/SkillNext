@@ -102,9 +102,9 @@ export function BrowseMarketplace({
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
       {/* Search & Filter Control Bar */}
-      <div className="bg-white border border-slate-200 rounded-xl p-5 mb-8 space-y-4">
+      <div className="bg-slate-950/76 backdrop-blur-md border border-white/15 rounded-2xl p-5 mb-8 space-y-4 shadow-xl">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
           <div className="md:col-span-5 relative">
             <Search
@@ -117,7 +117,7 @@ export function BrowseMarketplace({
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search skills, business names, or services..."
               aria-label="Search skills or providers"
-              className="w-full h-11 pl-10 pr-3 bg-[#F8FAFC] border border-slate-200 rounded-lg text-sm text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:border-[#0F766E]"
+              className="w-full h-11 pl-10 pr-3 bg-white/95 border border-white/25 rounded-xl text-sm text-[#0F172A] placeholder:text-slate-500 focus:outline-none focus:border-[#14B8A6]"
             />
           </div>
 
@@ -127,7 +127,7 @@ export function BrowseMarketplace({
                 value={categorySlug}
                 onChange={(e) => setCategorySlug(e.target.value)}
                 aria-label="Filter by category"
-                className="w-full h-11 px-3 bg-[#F8FAFC] border border-slate-200 rounded-lg text-sm text-slate-700 focus:outline-none focus:border-[#0F766E]"
+                className="w-full h-11 px-3 bg-white/95 border border-white/25 rounded-xl text-sm text-[#0F172A] focus:outline-none focus:border-[#14B8A6]"
               >
                 <option value="all">All 13 Categories</option>
                 {categories.map((cat) => (
@@ -139,12 +139,12 @@ export function BrowseMarketplace({
             </div>
           )}
 
-          <div className={lockedCategory ? 'md:col-span-4' : 'md:col-span-4'}>
+          <div className="md:col-span-4">
             <select
               value={location}
               onChange={(e) => setLocation(e.target.value)}
               aria-label="Filter by location"
-              className="w-full h-11 px-3 bg-[#F8FAFC] border border-slate-200 rounded-lg text-sm text-slate-700 focus:outline-none focus:border-[#0F766E]"
+              className="w-full h-11 px-3 bg-white/95 border border-white/25 rounded-xl text-sm text-[#0F172A] focus:outline-none focus:border-[#14B8A6]"
             >
               {LAGOS_LOCATIONS.map((loc) => (
                 <option key={loc} value={loc}>
@@ -155,10 +155,10 @@ export function BrowseMarketplace({
           </div>
         </div>
 
-        <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-4">
+        <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500">
-              <Filter className="w-3.5 h-3.5" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-300">
+              <Filter className="w-3.5 h-3.5 text-[#5EEAD4]" aria-hidden="true" />
               Refine:
             </span>
 
@@ -166,23 +166,23 @@ export function BrowseMarketplace({
               value={minRating}
               onChange={(e) => setMinRating(e.target.value)}
               aria-label="Minimum rating"
-              className="h-9 px-2.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-700"
+              className="h-9 px-2.5 bg-slate-900/90 border border-white/20 rounded-lg text-xs text-white focus:outline-none focus:border-[#14B8A6]"
             >
-              <option value="0">Any rating</option>
-              <option value="4.5">4.5+ stars</option>
-              <option value="4.8">4.8+ stars</option>
+              <option value="0" className="bg-slate-900 text-white">Any rating</option>
+              <option value="4.5" className="bg-slate-900 text-white">4.5+ stars</option>
+              <option value="4.8" className="bg-slate-900 text-white">4.8+ stars</option>
             </select>
 
             <select
               value={maxPrice}
               onChange={(e) => setMaxPrice(e.target.value)}
               aria-label="Maximum starting budget"
-              className="h-9 px-2.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-700"
+              className="h-9 px-2.5 bg-slate-900/90 border border-white/20 rounded-lg text-xs text-white focus:outline-none focus:border-[#14B8A6]"
             >
-              <option value="0">Any budget (₦)</option>
-              <option value="150000">Up to ₦150,000</option>
-              <option value="300000">Up to ₦300,000</option>
-              <option value="500000">Up to ₦500,000</option>
+              <option value="0" className="bg-slate-900 text-white">Any budget (₦)</option>
+              <option value="150000" className="bg-slate-900 text-white">Up to ₦150,000</option>
+              <option value="300000" className="bg-slate-900 text-white">Up to ₦300,000</option>
+              <option value="500000" className="bg-slate-900 text-white">Up to ₦500,000</option>
             </select>
 
             <button
@@ -190,11 +190,11 @@ export function BrowseMarketplace({
               onClick={() => setVerifiedOnly((v) => !v)}
               className={`h-9 px-3 rounded-lg text-xs font-medium border transition-colors inline-flex items-center gap-1.5 whitespace-nowrap ${
                 verifiedOnly
-                  ? 'bg-[#0F766E] text-white border-[#0F766E]'
-                  : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
+                  ? 'bg-[#0F766E] text-white border-[#14B8A6]'
+                  : 'bg-slate-900/80 text-slate-200 border-white/20 hover:border-white/40'
               }`}
             >
-              <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+              <ShieldCheck className="w-3.5 h-3.5 text-[#D4A017]" aria-hidden="true" />
               Verified Only
             </button>
           </div>
@@ -204,18 +204,18 @@ export function BrowseMarketplace({
               value={sort}
               onChange={(e) => setSort(e.target.value)}
               aria-label="Sort results"
-              className="h-9 px-2.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-700"
+              className="h-9 px-2.5 bg-slate-900/90 border border-white/20 rounded-lg text-xs text-white focus:outline-none focus:border-[#14B8A6]"
             >
-              <option value="featured">Recommended</option>
-              <option value="rating">Highest Rated</option>
-              <option value="price_asc">Lowest Starting Rate</option>
-              <option value="price_desc">Highest Starting Rate</option>
+              <option value="featured" className="bg-slate-900 text-white">Recommended</option>
+              <option value="rating" className="bg-slate-900 text-white">Highest Rated</option>
+              <option value="price_asc" className="bg-slate-900 text-white">Lowest Starting Rate</option>
+              <option value="price_desc" className="bg-slate-900 text-white">Highest Starting Rate</option>
             </select>
 
             <button
               type="button"
               onClick={handleReset}
-              className="h-9 px-3 rounded-lg text-xs font-medium text-slate-600 hover:text-[#0F172A] hover:bg-slate-100 inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+              className="h-9 px-3 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-white/10 inline-flex items-center gap-1 transition-colors whitespace-nowrap"
             >
               <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
               Reset
@@ -226,14 +226,14 @@ export function BrowseMarketplace({
 
       {/* Results Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
-        <p className="text-sm text-slate-600 tabular-nums">
-          Showing <span className="font-semibold text-[#0F172A]">{providers.length}</span>{' '}
+        <p className="text-sm text-slate-300 tabular-nums">
+          Showing <span className="font-semibold text-white">{providers.length}</span>{' '}
           {providers.length === 1 ? 'professional' : 'professionals'}
           {lockedCategory ? ` in ${lockedCategory.name}` : ''}
         </p>
         <Link
           href={user ? '/dashboard/client' : '/signup?role=client'}
-          className="text-sm font-semibold text-[#0F766E] hover:text-[#0D5E58]"
+          className="text-sm font-semibold text-[#5EEAD4] hover:text-white transition-colors"
         >
           Need tailored quotes? Post a service request →
         </Link>
@@ -245,23 +245,23 @@ export function BrowseMarketplace({
           {[1, 2, 3].map((idx) => (
             <div
               key={idx}
-              className="bg-white border border-slate-200 rounded-xl overflow-hidden animate-pulse"
+              className="bg-slate-950/76 backdrop-blur-md border border-white/15 rounded-2xl overflow-hidden animate-pulse"
             >
-              <div className="aspect-[4/3] bg-slate-200" />
+              <div className="aspect-[4/3] bg-slate-800/70" />
               <div className="p-5 space-y-3">
-                <div className="h-4 bg-slate-200 rounded w-2/3" />
-                <div className="h-3 bg-slate-200 rounded w-full" />
-                <div className="h-3 bg-slate-200 rounded w-1/2" />
+                <div className="h-4 bg-slate-700/70 rounded w-2/3" />
+                <div className="h-3 bg-slate-800/70 rounded w-full" />
+                <div className="h-3 bg-slate-800/70 rounded w-1/2" />
               </div>
             </div>
           ))}
         </div>
       ) : providers.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-xl p-12 text-center space-y-4">
-          <h3 className="text-lg font-semibold text-[#0F172A]">
+        <div className="bg-slate-950/76 backdrop-blur-md border border-white/15 rounded-2xl p-12 text-center space-y-4">
+          <h3 className="text-lg font-semibold text-white">
             No professionals matched those exact filters
           </h3>
-          <p className="text-sm text-slate-600 max-w-md mx-auto">
+          <p className="text-sm text-slate-300 max-w-md mx-auto">
             Try widening your Lagos neighborhood selection or budget cap, or post a custom
             brief so vetted pros can respond directly.
           </p>
@@ -269,13 +269,13 @@ export function BrowseMarketplace({
             <button
               type="button"
               onClick={handleReset}
-              className="px-5 py-2.5 bg-[#0F766E] hover:bg-[#0D5E58] text-white text-sm font-semibold rounded-lg transition-colors"
+              className="px-5 py-2.5 bg-[#0F766E] hover:bg-[#14B8A6] text-white text-sm font-semibold rounded-xl transition-colors"
             >
               Reset Filters
             </button>
             <Link
               href={user ? '/dashboard/client' : '/signup?role=client'}
-              className="px-5 py-2.5 bg-white border border-slate-300 text-sm font-semibold text-[#0F172A] rounded-lg hover:bg-slate-50 transition-colors"
+              className="px-5 py-2.5 bg-white hover:bg-slate-100 text-sm font-semibold text-[#0F172A] rounded-xl transition-colors"
             >
               Post a Service Request
             </Link>
@@ -289,6 +289,7 @@ export function BrowseMarketplace({
               provider={provider}
               isSaved={savedIds.includes(provider.id)}
               onToggleSave={handleToggleSave}
+              variant="dark"
             />
           ))}
         </div>

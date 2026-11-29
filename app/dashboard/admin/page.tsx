@@ -9,7 +9,9 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
+import { BackgroundSlideshow } from '@/components/BackgroundSlideshow';
 import { DashboardShell } from '@/components/DashboardShell';
+import { SITE_SLIDESHOW_SETS } from '@/lib/constants';
 import {
   Category,
   ProviderProfile,
@@ -199,8 +201,17 @@ export default function AdminDashboardPage() {
 
   if (loading) {
     return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="h-64 bg-white border border-slate-200 rounded-xl animate-pulse" />
+      <div className="relative overflow-x-clip bg-[#0F172A] text-white min-h-[82vh] py-12">
+        <BackgroundSlideshow
+          slides={SITE_SLIDESHOW_SETS.dashboard}
+          intervalMs={5000}
+          priorityFirst
+          stickyViewport
+          scrimClassName="bg-gradient-to-r from-slate-950/74 via-[#0F172A]/62 to-slate-950/68"
+        />
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="h-64 bg-slate-950/74 backdrop-blur-md border border-white/15 rounded-xl animate-pulse" />
+        </div>
       </div>
     );
   }
@@ -208,16 +219,23 @@ export default function AdminDashboardPage() {
   if (!adminToken) {
     const needsSetup = !envConfigured && !isClaimed;
     return (
-      <div className="bg-[#F8FAFC] min-h-[82vh] py-16 px-4 sm:px-6 flex items-center justify-center">
-        <div className="max-w-md w-full mx-auto bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-6 shadow-sm">
+      <div className="relative overflow-x-clip bg-[#0F172A] text-white min-h-[82vh] py-16 px-4 sm:px-6 flex items-center justify-center">
+        <BackgroundSlideshow
+          slides={SITE_SLIDESHOW_SETS.dashboard}
+          intervalMs={5000}
+          priorityFirst
+          stickyViewport
+          scrimClassName="bg-gradient-to-r from-slate-950/74 via-[#0F172A]/62 to-slate-950/68"
+        />
+        <div className="relative z-10 max-w-md w-full mx-auto bg-slate-950/76 backdrop-blur-md border border-white/15 rounded-2xl p-6 sm:p-8 space-y-6 shadow-xl">
           <div className="space-y-1.5">
-            <p className="text-xs font-semibold text-[#0F766E]">
+            <p className="text-xs font-semibold text-[#D4A017]">
               SkillNest Administration
             </p>
-            <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">
+            <h1 className="text-2xl font-bold tracking-tight text-white">
               {needsSetup ? 'Set Admin Password' : 'Admin Console'}
             </h1>
-            <p className="text-sm text-slate-600 leading-relaxed">
+            <p className="text-sm text-slate-200 leading-relaxed">
               {needsSetup
                 ? 'First-run setup: enter your admin password to activate the SkillNest Admin Console.'
                 : 'Enter your admin password to access the dashboard.'}
@@ -228,7 +246,7 @@ export default function AdminDashboardPage() {
             <div>
               <label
                 htmlFor="admin-password-input"
-                className="block text-xs font-medium text-slate-700 mb-1"
+                className="block text-xs font-medium text-slate-200 mb-1"
               >
                 Password
               </label>
@@ -241,12 +259,12 @@ export default function AdminDashboardPage() {
                 value={passcodeInput}
                 onChange={(e) => setPasscodeInput(e.target.value)}
                 placeholder="Enter admin password"
-                className="w-full h-11 px-3 bg-[#F8FAFC] border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-[#0F766E]"
+                className="w-full h-11 px-3 bg-white/95 text-[#0F172A] placeholder:text-slate-500 border border-white/25 rounded-lg text-sm focus:outline-none focus:border-[#5EEAD4]"
               />
             </div>
 
             {passcodeError && (
-              <p className="text-xs font-medium text-red-600 bg-red-50 border border-red-200 rounded-lg p-2.5">
+              <p className="text-xs font-medium text-red-200 bg-red-950/60 border border-red-400/40 rounded-lg p-2.5">
                 {passcodeError}
               </p>
             )}
@@ -315,53 +333,53 @@ export default function AdminDashboardPage() {
     >
       {/* Top KPI Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs text-slate-500">Registered Users</p>
-          <p className="text-2xl font-bold text-[#0F172A] tabular-nums mt-1">
+        <div className="bg-slate-950/74 backdrop-blur-md border border-white/15 rounded-xl p-4">
+          <p className="text-xs text-slate-300">Registered Users</p>
+          <p className="text-2xl font-bold text-white tabular-nums mt-1">
             {users.length}
           </p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs text-slate-500">Verified Providers</p>
-          <p className="text-2xl font-bold text-[#0F766E] tabular-nums mt-1">
+        <div className="bg-slate-950/74 backdrop-blur-md border border-white/15 rounded-xl p-4">
+          <p className="text-xs text-slate-300">Verified Providers</p>
+          <p className="text-2xl font-bold text-[#5EEAD4] tabular-nums mt-1">
             {providers.filter((p) => p.verificationStatus === 'verified').length}
           </p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs text-slate-500">Pending Vetting</p>
+        <div className="bg-slate-950/74 backdrop-blur-md border border-white/15 rounded-xl p-4">
+          <p className="text-xs text-slate-300">Pending Vetting</p>
           <p className="text-2xl font-bold text-[#D4A017] tabular-nums mt-1">
             {pendingVerifications.length}
           </p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs text-slate-500">Active Inquiries</p>
-          <p className="text-2xl font-bold text-[#0F172A] tabular-nums mt-1">
+        <div className="bg-slate-950/74 backdrop-blur-md border border-white/15 rounded-xl p-4">
+          <p className="text-xs text-slate-300">Active Inquiries</p>
+          <p className="text-2xl font-bold text-white tabular-nums mt-1">
             {inquiriesCount}
           </p>
         </div>
       </div>
 
       {adminMessage && (
-        <div className="p-3 bg-teal-50 border border-teal-200 text-xs font-medium text-[#0F766E] rounded-lg">
+        <div className="p-3 bg-[#0F766E]/25 border border-[#5EEAD4]/35 text-xs font-medium text-[#5EEAD4] rounded-lg">
           {adminMessage}
         </div>
       )}
 
       {/* TAB 1: VERIFICATION QUEUE */}
       {activeTab === 'verifications' && (
-        <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
-          <h2 className="text-lg font-bold text-[#0F172A]">
+        <section className="bg-slate-950/74 backdrop-blur-md border border-white/15 rounded-xl p-6 space-y-4">
+          <h2 className="text-lg font-bold text-white">
             Provider Verification Submissions
           </h2>
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-white/10">
             {verifications.map((ver) => (
               <div
                 key={ver.id}
                 className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
               >
                 <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                    <span className="font-semibold text-[#0F172A]">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
+                    <span className="font-semibold text-white">
                       {ver.businessName}
                     </span>
                     <span aria-hidden="true">·</span>
@@ -369,12 +387,12 @@ export default function AdminDashboardPage() {
                     <span aria-hidden="true">·</span>
                     <span>{ver.location}</span>
                   </div>
-                  <p className="text-sm text-slate-700 font-mono tabular-nums">
+                  <p className="text-sm text-slate-200 font-mono tabular-nums">
                     {ver.idType} ending ••••{ver.idLastFour}
                     {ver.cacNumber ? ` · CAC ${ver.cacNumber}` : ''}
                   </p>
-                  <p className="text-xs capitalize text-slate-500">
-                    Status: <strong className="text-[#0F172A]">{ver.status}</strong>
+                  <p className="text-xs capitalize text-slate-300">
+                    Status: <strong className="text-[#5EEAD4]">{ver.status}</strong>
                   </p>
                 </div>
 
@@ -405,7 +423,7 @@ export default function AdminDashboardPage() {
                           decision: 'rejected',
                         })
                       }
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-slate-300 hover:bg-red-50 text-red-600 text-xs font-semibold rounded-lg"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-900/80 border border-white/20 hover:bg-red-500/15 text-red-300 text-xs font-semibold rounded-lg"
                     >
                       <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
                       Reject
@@ -420,14 +438,14 @@ export default function AdminDashboardPage() {
 
       {/* TAB 2: USER MANAGEMENT */}
       {activeTab === 'users' && (
-        <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="p-6 border-b border-slate-100">
-            <h2 className="text-lg font-bold text-[#0F172A]">Platform Accounts</h2>
+        <section className="bg-slate-950/74 backdrop-blur-md border border-white/15 rounded-xl overflow-hidden">
+          <div className="p-6 border-b border-white/15">
+            <h2 className="text-lg font-bold text-white">Platform Accounts</h2>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-[#F8FAFC] border-b border-slate-200 text-xs font-semibold text-slate-600">
+                <tr className="bg-slate-900/70 border-b border-white/15 text-xs font-semibold text-slate-300">
                   <th className="py-3 px-4">Member</th>
                   <th className="py-3 px-4">Role</th>
                   <th className="py-3 px-4">Location</th>
@@ -435,19 +453,19 @@ export default function AdminDashboardPage() {
                   <th className="py-3 px-4 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
+              <tbody className="divide-y divide-white/10 text-sm">
                 {users.map((u) => (
-                  <tr key={u.id} className="hover:bg-slate-50/70">
+                  <tr key={u.id} className="hover:bg-white/5">
                     <td className="py-3 px-4">
-                      <p className="font-semibold text-[#0F172A]">{u.fullName}</p>
-                      <p className="text-xs text-slate-500">{u.email}</p>
+                      <p className="font-semibold text-white">{u.fullName}</p>
+                      <p className="text-xs text-slate-300">{u.email}</p>
                     </td>
-                    <td className="py-3 px-4 capitalize text-slate-700">{u.role}</td>
-                    <td className="py-3 px-4 text-slate-600">{u.location}</td>
+                    <td className="py-3 px-4 capitalize text-slate-200">{u.role}</td>
+                    <td className="py-3 px-4 text-slate-300">{u.location}</td>
                     <td className="py-3 px-4">
                       <span
                         className={`text-xs font-semibold ${
-                          u.isActive ? 'text-[#0F766E]' : 'text-red-600'
+                          u.isActive ? 'text-[#5EEAD4]' : 'text-red-300'
                         }`}
                       >
                         {u.isActive ? 'Active' : 'Suspended'}
@@ -464,7 +482,7 @@ export default function AdminDashboardPage() {
                               isActive: !u.isActive,
                             })
                           }
-                          className="text-xs font-semibold text-slate-600 hover:text-[#0F172A] underline"
+                          className="text-xs font-semibold text-slate-300 hover:text-white underline"
                         >
                           {u.isActive ? 'Suspend' : 'Restore'}
                         </button>
@@ -483,9 +501,9 @@ export default function AdminDashboardPage() {
         <div className="space-y-6">
           <form
             onSubmit={handleCreateCategory}
-            className="bg-white border border-slate-200 rounded-xl p-6 space-y-4"
+            className="bg-slate-950/74 backdrop-blur-md border border-white/15 rounded-xl p-6 space-y-4"
           >
-            <h2 className="text-lg font-bold text-[#0F172A]">Add Sector Category</h2>
+            <h2 className="text-lg font-bold text-white">Add Sector Category</h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <input
                 type="text"
@@ -493,7 +511,7 @@ export default function AdminDashboardPage() {
                 value={catName}
                 onChange={(e) => setCatName(e.target.value)}
                 placeholder="Category name"
-                className="h-10 px-3 bg-[#F8FAFC] border border-slate-200 rounded-lg text-sm"
+                className="h-10 px-3 bg-white/95 text-[#0F172A] placeholder:text-slate-500 border border-white/25 rounded-lg text-sm"
               />
               <input
                 type="text"
@@ -501,31 +519,31 @@ export default function AdminDashboardPage() {
                 value={catDesc}
                 onChange={(e) => setCatDesc(e.target.value)}
                 placeholder="Concise sector description"
-                className="sm:col-span-2 h-10 px-3 bg-[#F8FAFC] border border-slate-200 rounded-lg text-sm"
+                className="sm:col-span-2 h-10 px-3 bg-white/95 text-[#0F172A] placeholder:text-slate-500 border border-white/25 rounded-lg text-sm"
               />
             </div>
             <button
               type="submit"
-              className="px-4 py-2 bg-[#0F766E] text-white text-xs font-semibold rounded-lg"
+              className="px-4 py-2 bg-[#0F766E] hover:bg-[#0D5E58] text-white text-xs font-semibold rounded-lg"
             >
               Add Category
             </button>
           </form>
 
-          <section className="bg-white border border-slate-200 rounded-xl p-6 divide-y divide-slate-100">
+          <section className="bg-slate-950/74 backdrop-blur-md border border-white/15 rounded-xl p-6 divide-y divide-white/10">
             {categories.map((cat) => (
               <div
                 key={cat.id}
                 className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-4"
               >
                 <div>
-                  <p className="text-sm font-semibold text-[#0F172A]">
+                  <p className="text-sm font-semibold text-white">
                     {cat.name}{' '}
-                    <span className="text-xs font-normal text-slate-500">
+                    <span className="text-xs font-normal text-slate-300">
                       /{cat.slug}
                     </span>
                   </p>
-                  <p className="text-xs text-slate-600">{cat.description}</p>
+                  <p className="text-xs text-slate-300">{cat.description}</p>
                 </div>
                 <button
                   type="button"
@@ -538,8 +556,8 @@ export default function AdminDashboardPage() {
                   }
                   className={`px-3 py-1.5 text-xs font-semibold rounded-lg border shrink-0 ${
                     cat.isActive
-                      ? 'bg-teal-50 text-[#0F766E] border-teal-200'
-                      : 'bg-slate-100 text-slate-500 border-slate-200'
+                      ? 'bg-[#0F766E]/25 text-[#5EEAD4] border-[#5EEAD4]/35'
+                      : 'bg-slate-900/80 text-slate-300 border-white/15'
                   }`}
                 >
                   {cat.isActive ? 'Active' : 'Hidden'}
@@ -552,25 +570,25 @@ export default function AdminDashboardPage() {
 
       {/* TAB 4: CONTENT & REVIEW MODERATION */}
       {activeTab === 'moderation' && (
-        <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
-          <h2 className="text-lg font-bold text-[#0F172A]">
+        <section className="bg-slate-950/74 backdrop-blur-md border border-white/15 rounded-xl p-6 space-y-4">
+          <h2 className="text-lg font-bold text-white">
             Client Review Moderation
           </h2>
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-white/10">
             {reviews.map((rev) => (
               <div
                 key={rev.id}
                 className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
               >
                 <div className="space-y-1">
-                  <p className="text-xs text-slate-500">
-                    For <strong className="text-[#0F172A]">{rev.providerBusiness}</strong>{' '}
+                  <p className="text-xs text-slate-300">
+                    For <strong className="text-white">{rev.providerBusiness}</strong>{' '}
                     · By {rev.clientName} · {rev.rating}.0 stars
                   </p>
-                  <p className="text-sm font-semibold text-[#0F172A]">
+                  <p className="text-sm font-semibold text-white">
                     {rev.projectTitle}
                   </p>
-                  <p className="text-sm text-slate-600">{rev.comment}</p>
+                  <p className="text-sm text-slate-200">{rev.comment}</p>
                 </div>
                 <button
                   type="button"
@@ -582,7 +600,7 @@ export default function AdminDashboardPage() {
                       isHidden: !rev.isHidden,
                     })
                   }
-                  className="px-3.5 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-[#0F172A] hover:bg-slate-50 shrink-0"
+                  className="px-3.5 py-2 bg-slate-900/80 border border-white/20 rounded-lg text-xs font-semibold text-white hover:bg-slate-800 shrink-0"
                 >
                   {rev.isHidden ? 'Restore Review' : 'Hide Review'}
                 </button>

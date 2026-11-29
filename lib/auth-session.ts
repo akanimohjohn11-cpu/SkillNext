@@ -129,25 +129,35 @@ export async function getCurrentSessionUser(): Promise<SessionUser | null> {
   return cookieSession;
 }
 
-export function getSessionCookieConfig(token: string) {
+export function getSessionCookieConfig(token: string, req?: NextRequest) {
+  const isHttps =
+    Boolean(req?.headers.get('x-forwarded-proto')?.includes('https')) ||
+    req?.nextUrl.protocol === 'https:' ||
+    process.env.NODE_ENV === 'production';
   return {
     name: COOKIE_NAME,
     value: token,
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: (process.env.NODE_ENV === 'production' ? 'none' : 'lax') as 'none' | 'lax',
+    secure: isHttps,
+    sameSite: (isHttps ? 'none' : 'lax') as 'none' | 'lax',
+    ...(isHttps ? { partitioned: true } : {}),
     path: '/',
     maxAge: 60 * 60 * 24 * 7,
   };
 }
 
-export function getClearSessionCookieConfig() {
+export function getClearSessionCookieConfig(req?: NextRequest) {
+  const isHttps =
+    Boolean(req?.headers.get('x-forwarded-proto')?.includes('https')) ||
+    req?.nextUrl.protocol === 'https:' ||
+    process.env.NODE_ENV === 'production';
   return {
     name: COOKIE_NAME,
     value: '',
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: (process.env.NODE_ENV === 'production' ? 'none' : 'lax') as 'none' | 'lax',
+    secure: isHttps,
+    sameSite: (isHttps ? 'none' : 'lax') as 'none' | 'lax',
+    ...(isHttps ? { partitioned: true } : {}),
     path: '/',
     maxAge: 0,
   };

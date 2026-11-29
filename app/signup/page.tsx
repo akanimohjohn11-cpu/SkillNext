@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { MailCheck } from 'lucide-react';
 import { Suspense, useState } from 'react';
-import { LAGOS_LOCATIONS, SEED_CATEGORIES } from '@/lib/constants';
+import { LAGOS_LOCATIONS, SEED_CATEGORIES, SITE_SLIDESHOW_SETS } from '@/lib/constants';
+import { BackgroundSlideshow } from '@/components/BackgroundSlideshow';
 import { useAuth } from '@/components/AuthProvider';
 
 function SignupFormContent() {
@@ -29,9 +30,12 @@ function SignupFormContent() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [awaitingConfirmation, setAwaitingConfirmation] = useState(false);
+  const [emailDeliveryBlocked, setEmailDeliveryBlocked] = useState(false);
+  const [confirmOrigin, setConfirmOrigin] = useState('');
   const [notice, setNotice] = useState('');
   const [otpCode, setOtpCode] = useState('');
   const [otpSubmitting, setOtpSubmitting] = useState(false);
+  const [checkingSignIn, setCheckingSignIn] = useState(false);
 
   const resolveDestination = (userRole: 'client' | 'provider') => {
     if (nextUrl && nextUrl.startsWith('/') && !nextUrl.startsWith('//')) {
@@ -44,6 +48,7 @@ function SignupFormContent() {
     e.preventDefault();
     setError('');
     setNotice('');
+    setEmailDeliveryBlocked(false);
     setSubmitting(true);
 
     try {
@@ -68,14 +73,22 @@ function SignupFormContent() {
         }),
       });
       const data = await res.json();
+      if (data.confirmUrlOrigin) {
+        setConfirmOrigin(String(data.confirmUrlOrigin));
+      }
       if (!res.ok) {
         setError(data.error || 'Could not create account');
+        if (data.emailDeliveryBlocked) {
+          setEmailDeliveryBlocked(true);
+        }
       } else if (data.needsEmailConfirmation) {
         setAwaitingConfirmation(true);
         setNotice(
-          `We sent a confirmation link and code to ${email}. Click the link in your email or enter the 6-digit code below to activate your SkillNest ${
-            role === 'provider' ? 'provider' : 'client'
-          } account directly.`
+          data.resent
+            ? `Your ${role} account is pending email confirmation. We resent the confirmation link and code to ${email}. Check Inbox and Spam, or click "I Confirmed — Sign In Now" once verified.`
+            : `We requested a confirmation link and code for ${email}. Click the link in your email (check Inbox & Spam) or enter the 6-digit code below to open your SkillNest ${
+                role === 'provider' ? 'provider' : 'client'
+              } account.`
         );
       } else {
         await refreshSession();
@@ -122,9 +135,55 @@ function SignupFormContent() {
     }
   };
 
+  const handleCheckAndSignIn = async () => {
+    setError('');
+    setCheckingSignIn(true);
+    try {
+      const res = await fetch('/api/auth/session', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'SkillNestClient',
+        },
+        body: JSON.stringify({
+          action: 'login',
+          email,
+          password,
+          upgradeToProvider:
+            role === 'provider'
+              ? {
+                  fullName,
+                  phone,
+                  location,
+                  businessName,
+                  categorySlug,
+                  headline,
+                }
+              : undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(
+          data.error ||
+            'Could not sign in yet. Confirm the email link first or turn off "Confirm email" in Supabase Authentication settings.'
+        );
+      } else {
+        await refreshSession();
+        router.push(resolveDestination(role));
+        router.refresh();
+      }
+    } catch {
+      setError('Network error while checking account status.');
+    } finally {
+      setCheckingSignIn(false);
+    }
+  };
+
   const handleResend = async () => {
     setError('');
     setNotice('');
+    setEmailDeliveryBlocked(false);
     try {
       const res = await fetch('/api/auth/session', {
         method: 'POST',
@@ -140,10 +199,16 @@ function SignupFormContent() {
         }),
       });
       const data = await res.json();
+      if (data.confirmUrlOrigin) {
+        setConfirmOrigin(String(data.confirmUrlOrigin));
+      }
       if (!res.ok) {
         setError(data.error || 'Could not resend confirmation email.');
+        if (data.emailDeliveryBlocked) {
+          setEmailDeliveryBlocked(true);
+        }
       } else {
-        setNotice(`Confirmation email resent to ${email}. Check your inbox or spam folder.`);
+        setNotice(`Confirmation email resent to ${email}. Check both your Inbox and Spam/Promotions folder.`);
       }
     } catch {
       setError('Network error while resending confirmation email.');
@@ -151,12 +216,12 @@ function SignupFormContent() {
   };
 
   return (
-    <div className="max-w-lg w-full mx-auto bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-6">
+    <div className="max-w-lg w-full mx-auto bg-slate-950/76 backdrop-blur-md border border-white/15 rounded-2xl p-6 sm:p-8 space-y-6 shadow-2xl">
       <div className="space-y-1.5">
-        <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">
+        <h1 className="text-2xl font-bold tracking-tight text-white">
           Create your SkillNest account
         </h1>
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-slate-300">
           {role === 'client'
             ? 'Browse verified pros, post service requests, and track quotes free.'
             : 'Launch your verified Nigerian practice profile and receive direct client leads.'}
@@ -166,14 +231,14 @@ function SignupFormContent() {
       {awaitingConfirmation ? (
         <div className="space-y-4">
           {notice && (
-            <div className="text-xs font-medium text-[#0F766E] bg-teal-50 border border-teal-200 rounded-xl p-3.5 leading-relaxed">
+            <div className="text-xs font-medium text-[#5EEAD4] bg-teal-500/20 border border-[#14B8A6]/40 rounded-xl p-3.5 leading-relaxed">
               {notice}
             </div>
           )}
 
           <form onSubmit={handleVerifyOtp} className="space-y-3 pt-1">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-200 mb-1">
                 6-Digit Confirmation Code (optional if you click the email link)
               </label>
               <input
@@ -182,12 +247,12 @@ function SignupFormContent() {
                 value={otpCode}
                 onChange={(e) => setOtpCode(e.target.value)}
                 placeholder="Enter 6-digit code"
-                className="w-full h-11 px-3 bg-[#F8FAFC] border border-slate-200 rounded-lg text-sm tabular-nums tracking-wider"
+                className="w-full h-11 px-3 bg-white/95 border border-white/25 rounded-xl text-sm text-[#0F172A] tabular-nums tracking-wider"
               />
             </div>
 
             {error && (
-              <p className="text-xs font-medium text-red-600 bg-red-50 border border-red-200 rounded-lg p-2.5">
+              <p className="text-xs font-medium text-red-200 bg-red-500/20 border border-red-400/40 rounded-xl p-2.5 leading-relaxed">
                 {error}
               </p>
             )}
@@ -195,18 +260,42 @@ function SignupFormContent() {
             <button
               type="submit"
               disabled={otpSubmitting}
-              className="w-full py-3 bg-[#0F766E] hover:bg-[#0D5E58] text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-50 inline-flex items-center justify-center gap-2"
+              className="w-full py-3 bg-[#0F766E] hover:bg-[#14B8A6] text-white text-sm font-semibold rounded-xl transition-colors disabled:opacity-50 inline-flex items-center justify-center gap-2"
             >
               <MailCheck className="w-4 h-4" aria-hidden="true" />
               {otpSubmitting ? 'Confirming Account...' : 'Verify Email Code'}
             </button>
           </form>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
+          <button
+            type="button"
+            onClick={handleCheckAndSignIn}
+            disabled={checkingSignIn}
+            className="w-full py-2.5 bg-slate-900/85 hover:bg-slate-800 border border-white/20 text-white text-xs font-semibold rounded-xl transition-colors disabled:opacity-50"
+          >
+            {checkingSignIn ? 'Checking Account...' : 'I Confirmed — Sign In & Open Account'}
+          </button>
+
+          <div className="bg-slate-900/75 border border-white/10 rounded-xl p-3.5 text-[11px] text-slate-300 space-y-1.5 leading-relaxed">
+            <p className="font-semibold text-white">Not seeing the confirmation email?</p>
+            <p>
+              1. Check your <span className="text-white font-medium">Spam / Junk</span> folder.
+            </p>
+            <p>
+              2. Supabase&apos;s default mailer limits free projects to <span className="text-white font-medium">2 emails/hour</span>. In Supabase Dashboard → <span className="text-white font-medium">Authentication → Providers → Email</span>, you can either configure Custom SMTP or turn <span className="text-white font-medium">Confirm email OFF</span> for instant registration, then click <span className="text-white font-medium">I Confirmed — Sign In &amp; Open Account</span> above.
+            </p>
+            {confirmOrigin && (
+              <p className="text-slate-400 break-all">
+                Redirect URL to allowlist in Supabase: <span className="text-slate-200">{confirmOrigin}/auth/confirm</span>
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10 text-xs">
             <button
               type="button"
               onClick={handleResend}
-              className="font-semibold text-[#0F766E] hover:underline"
+              className="font-semibold text-[#5EEAD4] hover:underline"
             >
               Resend confirmation email
             </button>
@@ -215,8 +304,9 @@ function SignupFormContent() {
               onClick={() => {
                 setAwaitingConfirmation(false);
                 setError('');
+                setEmailDeliveryBlocked(false);
               }}
-              className="text-slate-600 hover:text-[#0F172A]"
+              className="text-slate-300 hover:text-white"
             >
               Use a different email
             </button>
@@ -225,14 +315,14 @@ function SignupFormContent() {
       ) : (
         <>
           {/* Separate Client vs Provider Flow Switch */}
-          <div className="grid grid-cols-2 gap-1 p-1 bg-[#F1F5F9] rounded-lg">
+          <div className="grid grid-cols-2 gap-1 p-1 bg-slate-900/80 border border-white/10 rounded-xl">
             <button
               type="button"
               onClick={() => setRole('client')}
-              className={`py-2.5 text-xs font-semibold rounded-md transition-colors ${
+              className={`py-2.5 text-xs font-semibold rounded-lg transition-colors ${
                 role === 'client'
-                  ? 'bg-white text-[#0F172A] shadow-sm'
-                  : 'text-slate-600 hover:text-[#0F172A]'
+                  ? 'bg-[#0F766E] text-white shadow-sm'
+                  : 'text-slate-300 hover:text-white'
               }`}
             >
               I want to Hire a Pro
@@ -240,10 +330,10 @@ function SignupFormContent() {
             <button
               type="button"
               onClick={() => setRole('provider')}
-              className={`py-2.5 text-xs font-semibold rounded-md transition-colors ${
+              className={`py-2.5 text-xs font-semibold rounded-lg transition-colors ${
                 role === 'provider'
-                  ? 'bg-white text-[#0F172A] shadow-sm'
-                  : 'text-slate-600 hover:text-[#0F172A]'
+                  ? 'bg-[#0F766E] text-white shadow-sm'
+                  : 'text-slate-300 hover:text-white'
               }`}
             >
               I am a Service Provider
@@ -253,7 +343,7 @@ function SignupFormContent() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-200 mb-1">
                   Full Name
                 </label>
                 <input
@@ -262,11 +352,11 @@ function SignupFormContent() {
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="Adewale Johnson"
-                  className="w-full h-11 px-3 bg-[#F8FAFC] border border-slate-200 rounded-lg text-sm"
+                  className="w-full h-11 px-3 bg-white/95 border border-white/25 rounded-xl text-sm text-[#0F172A] placeholder:text-slate-500"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-200 mb-1">
                   Phone Number
                 </label>
                 <input
@@ -275,14 +365,14 @@ function SignupFormContent() {
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="+234 803 000 0000"
-                  className="w-full h-11 px-3 bg-[#F8FAFC] border border-slate-200 rounded-lg text-sm"
+                  className="w-full h-11 px-3 bg-white/95 border border-white/25 rounded-xl text-sm text-[#0F172A] placeholder:text-slate-500"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-200 mb-1">
                   Email Address
                 </label>
                 <input
@@ -291,17 +381,17 @@ function SignupFormContent() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@domain.ng"
-                  className="w-full h-11 px-3 bg-[#F8FAFC] border border-slate-200 rounded-lg text-sm"
+                  className="w-full h-11 px-3 bg-white/95 border border-white/25 rounded-xl text-sm text-[#0F172A] placeholder:text-slate-500"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-200 mb-1">
                   Primary Location
                 </label>
                 <select
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
-                  className="w-full h-11 px-3 bg-[#F8FAFC] border border-slate-200 rounded-lg text-sm"
+                  className="w-full h-11 px-3 bg-white/95 border border-white/25 rounded-xl text-sm text-[#0F172A]"
                 >
                   {LAGOS_LOCATIONS.filter((l) => l !== 'All Lagos & Nigeria').map((loc) => (
                     <option key={loc} value={loc}>
@@ -313,10 +403,10 @@ function SignupFormContent() {
             </div>
 
             {role === 'provider' && (
-              <div className="pt-3 border-t border-slate-100 space-y-4">
+              <div className="pt-3 border-t border-white/10 space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                    <label className="block text-xs font-medium text-slate-200 mb-1">
                       Studio / Business Name
                     </label>
                     <input
@@ -325,17 +415,17 @@ function SignupFormContent() {
                       value={businessName}
                       onChange={(e) => setBusinessName(e.target.value)}
                       placeholder="Eko Precision Works"
-                      className="w-full h-11 px-3 bg-[#F8FAFC] border border-slate-200 rounded-lg text-sm"
+                      className="w-full h-11 px-3 bg-white/95 border border-white/25 rounded-xl text-sm text-[#0F172A] placeholder:text-slate-500"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                    <label className="block text-xs font-medium text-slate-200 mb-1">
                       Primary Category
                     </label>
                     <select
                       value={categorySlug}
                       onChange={(e) => setCategorySlug(e.target.value)}
-                      className="w-full h-11 px-3 bg-[#F8FAFC] border border-slate-200 rounded-lg text-sm"
+                      className="w-full h-11 px-3 bg-white/95 border border-white/25 rounded-xl text-sm text-[#0F172A]"
                     >
                       {SEED_CATEGORIES.map((cat) => (
                         <option key={cat.id} value={cat.slug}>
@@ -346,7 +436,7 @@ function SignupFormContent() {
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-200 mb-1">
                     Professional Headline
                   </label>
                   <input
@@ -355,14 +445,14 @@ function SignupFormContent() {
                     value={headline}
                     onChange={(e) => setHeadline(e.target.value)}
                     placeholder="e.g., Certified Hybrid Solar & Inverter Engineer"
-                    className="w-full h-11 px-3 bg-[#F8FAFC] border border-slate-200 rounded-lg text-sm"
+                    className="w-full h-11 px-3 bg-white/95 border border-white/25 rounded-xl text-sm text-[#0F172A] placeholder:text-slate-500"
                   />
                 </div>
               </div>
             )}
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-200 mb-1">
                 Password (minimum 6 characters)
               </label>
               <input
@@ -372,17 +462,28 @@ function SignupFormContent() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Create a secure password"
-                className="w-full h-11 px-3 bg-[#F8FAFC] border border-slate-200 rounded-lg text-sm"
+                className="w-full h-11 px-3 bg-white/95 border border-white/25 rounded-xl text-sm text-[#0F172A] placeholder:text-slate-500"
               />
             </div>
 
             {error && (
-              <p className="text-xs font-medium text-red-600 bg-red-50 border border-red-200 rounded-lg p-2.5">
-                {error}
-              </p>
+              <div className="space-y-2">
+                <p className="text-xs font-medium text-red-200 bg-red-500/20 border border-red-400/40 rounded-xl p-2.5 leading-relaxed">
+                  {error}
+                </p>
+                {emailDeliveryBlocked && (
+                  <button
+                    type="button"
+                    onClick={() => setAwaitingConfirmation(true)}
+                    className="w-full py-2 bg-slate-900/85 hover:bg-slate-800 border border-white/20 text-xs font-semibold text-[#5EEAD4] rounded-xl transition-colors"
+                  >
+                    Open Verification / Sign-In Check →
+                  </button>
+                )}
+              </div>
             )}
             {notice && (
-              <p className="text-xs font-medium text-[#0F766E] bg-teal-50 border border-teal-200 rounded-lg p-2.5">
+              <p className="text-xs font-medium text-[#5EEAD4] bg-teal-500/20 border border-[#14B8A6]/40 rounded-xl p-2.5">
                 {notice}
               </p>
             )}
@@ -390,7 +491,7 @@ function SignupFormContent() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-3 bg-[#0F766E] hover:bg-[#0D5E58] text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-50"
+              className="w-full py-3 bg-[#0F766E] hover:bg-[#14B8A6] text-white text-sm font-semibold rounded-xl transition-colors disabled:opacity-50"
             >
               {submitting
                 ? 'Creating Account...'
@@ -402,21 +503,21 @@ function SignupFormContent() {
         </>
       )}
 
-      <p className="text-xs text-slate-500 text-center">
+      <p className="text-xs text-slate-300 text-center">
         By signing up you agree to our{' '}
-        <Link href="/legal/terms" className="underline hover:text-[#0F172A]">
+        <Link href="/legal/terms" className="underline hover:text-white">
           Terms of Service
         </Link>{' '}
         and{' '}
-        <Link href="/legal/privacy" className="underline hover:text-[#0F172A]">
+        <Link href="/legal/privacy" className="underline hover:text-white">
           NDPR Privacy Policy
         </Link>
         .
       </p>
 
-      <p className="text-xs text-center text-slate-600 pt-1 border-t border-slate-100">
+      <p className="text-xs text-center text-slate-300 pt-1 border-t border-white/10">
         Already registered?{' '}
-        <Link href="/login" className="font-semibold text-[#0F766E] hover:underline">
+        <Link href="/login" className="font-semibold text-[#5EEAD4] hover:underline">
           Sign In
         </Link>
       </p>
@@ -426,10 +527,19 @@ function SignupFormContent() {
 
 export default function SignupPage() {
   return (
-    <div className="bg-[#F8FAFC] min-h-[82vh] py-14 px-4 sm:px-6">
-      <Suspense fallback={<div className="max-w-lg mx-auto h-[520px] bg-white rounded-2xl border border-slate-200 animate-pulse" />}>
-        <SignupFormContent />
-      </Suspense>
+    <div className="relative overflow-x-clip bg-[#0F172A] text-white min-h-[82vh] py-14 px-4 sm:px-6 flex items-center">
+      <BackgroundSlideshow
+        slides={SITE_SLIDESHOW_SETS.auth}
+        intervalMs={5000}
+        priorityFirst
+        stickyViewport
+        scrimClassName="bg-gradient-to-r from-slate-950/74 via-[#0F172A]/62 to-slate-950/68"
+      />
+      <div className="relative z-10 w-full">
+        <Suspense fallback={<div className="max-w-lg mx-auto h-[520px] bg-slate-950/76 rounded-2xl border border-white/15 animate-pulse" />}>
+          <SignupFormContent />
+        </Suspense>
+      </div>
     </div>
   );
 }

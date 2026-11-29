@@ -196,3 +196,71 @@ export const CATEGORY_IMAGES: Record<string, string> = {
   security: GENERATED_IMAGES.solarPortfolio,
   other: GENERATED_IMAGES.heroCraftsmanship,
 };
+
+export interface SiteSlide {
+  src: string;
+  alt: string;
+}
+
+export const SITE_SLIDESHOW_SETS: Record<
+  'marketplace' | 'pricing' | 'howItWorks' | 'about' | 'contact' | 'auth' | 'legal' | 'dashboard',
+  SiteSlide[]
+> = {
+  marketplace: [
+    { src: GENERATED_IMAGES.heroWaterfront, alt: 'Contemporary Ikoyi waterfront residence in Lagos' },
+    { src: GENERATED_IMAGES.constructionBuild, alt: 'COREN structural engineering and build team in Lagos' },
+    { src: GENERATED_IMAGES.solarPortfolio, alt: 'Hybrid lithium solar installation in Lekki Phase 1' },
+    { src: GENERATED_IMAGES.techEngineering, alt: 'Nigerian software and cloud engineers collaborating in Lagos' },
+    { src: GENERATED_IMAGES.atelierPortfolio, alt: 'Bespoke couture and tailoring atelier in Ikeja GRA' },
+    { src: GENERATED_IMAGES.creativeStudio, alt: 'Commercial photography and visual production studio in Lagos' },
+  ],
+  pricing: [
+    { src: GENERATED_IMAGES.boardroomPortfolio, alt: 'Victoria Island executive corporate advisory boardroom' },
+    { src: GENERATED_IMAGES.hero, alt: 'Nigerian architects reviewing timber samples and project plans' },
+    { src: GENERATED_IMAGES.solarSetup, alt: 'Commercial solar installation across Lagos estates' },
+    { src: GENERATED_IMAGES.residencePortfolio, alt: 'Luxury residential architectural interior in Ikoyi' },
+  ],
+  howItWorks: [
+    { src: GENERATED_IMAGES.hero, alt: 'Architects and builders verifying project specifications in Lagos' },
+    { src: GENERATED_IMAGES.constructionBuild, alt: 'Vetted civil engineering site inspection in Lagos' },
+    { src: GENERATED_IMAGES.solarPortfolio, alt: 'Commissioned hybrid solar wall installation in Lekki' },
+    { src: GENERATED_IMAGES.boardroomPortfolio, alt: 'Verified corporate governance and legal studio in Victoria Island' },
+  ],
+  about: [
+    { src: GENERATED_IMAGES.heroWaterfront, alt: 'Ikoyi waterfront architecture in Lagos at golden hour' },
+    { src: GENERATED_IMAGES.residencePortfolio, alt: 'Completed Ikoyi residence interior architecture finish' },
+    { src: GENERATED_IMAGES.heroCraftsmanship, alt: 'Nigerian master craftsmanship and precision studio work' },
+    { src: GENERATED_IMAGES.techEngineering, alt: 'Modern Nigerian technology engineering workspace' },
+  ],
+  contact: [
+    { src: GENERATED_IMAGES.boardroomPortfolio, alt: 'Victoria Island corporate client desk in Lagos' },
+    { src: GENERATED_IMAGES.hero, alt: 'SkillNest consultation studio in Victoria Island Lagos' },
+    { src: GENERATED_IMAGES.modernResidence, alt: 'Completed architectural living space in Lagos' },
+    { src: GENERATED_IMAGES.creativeStudio, alt: 'Lagos brand and production studio' },
+  ],
+  auth: [
+    { src: GENERATED_IMAGES.heroWaterfront, alt: 'Ikoyi waterfront residence in Lagos' },
+    { src: GENERATED_IMAGES.atelierPortfolio, alt: 'Ikeja GRA couture studio craftsmanship' },
+    { src: GENERATED_IMAGES.solarSetup, alt: 'Solar power installation by verified engineers in Lagos' },
+    { src: GENERATED_IMAGES.techEngineering, alt: 'Nigerian technology professionals at work' },
+  ],
+  legal: [
+    { src: GENERATED_IMAGES.boardroomPortfolio, alt: 'Nigerian commercial law and corporate governance room' },
+    { src: GENERATED_IMAGES.hero, alt: 'Architectural documentation and contracts review in Lagos' },
+    { src: GENERATED_IMAGES.modernResidence, alt: 'Completed verified Lagos property project' },
+  ],
+  dashboard: [
+    { src: GENERATED_IMAGES.heroWaterfront, alt: 'Ikoyi waterfront residential architecture in Lagos' },
+    { src: GENERATED_IMAGES.boardroomPortfolio, alt: 'Victoria Island corporate workspace' },
+    { src: GENERATED_IMAGES.solarPortfolio, alt: 'Hybrid lithium solar power installation in Lekki' },
+    { src: GENERATED_IMAGES.culinaryKitchen, alt: 'Executive culinary studio in Lagos' },
+    { src: GENERATED_IMAGES.autoWorkshop, alt: 'Computerized automotive diagnostics workshop in Ikeja' },
+  ],
+};
+
+export function getCategorySlides(slug: string, name: string): SiteSlide[] {
+  const lead = CATEGORY_IMAGES[slug] || GENERATED_IMAGES.hero;
+  const fallbackSlides = SITE_SLIDESHOW_SETS.marketplace.filter((s) => s.src !== lead);
+  return [{ src: lead, alt: `${name} professionals and verified builds in Nigeria` }, ...fallbackSlides];
+}
+

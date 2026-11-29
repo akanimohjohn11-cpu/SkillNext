@@ -53,7 +53,7 @@ export default function RootLayout({
     >
       <body
         suppressHydrationWarning
-        className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F172A] antialiased"
+        className="min-h-screen flex flex-col bg-[#0F172A] text-white antialiased"
       >
         <AuthProvider>
           <Navbar />

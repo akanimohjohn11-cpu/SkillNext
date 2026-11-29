@@ -446,7 +446,7 @@ export function HomeShowcase({
           slides={HERO_BG_SLIDES}
           intervalMs={5000}
           priorityFirst
-          scrimClassName="bg-gradient-to-r from-slate-950/72 via-[#0F172A]/60 to-slate-950/58"
+          scrimClassName="bg-gradient-to-r from-slate-950/74 via-[#0F172A]/62 to-slate-950/68"
         />
 
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-12 lg:pt-14 lg:pb-16">
@@ -476,7 +476,7 @@ export function HomeShowcase({
               <div className="space-y-3">
                 <form
                   onSubmit={handleHeroSearch}
-                  className="bg-slate-950/65 backdrop-blur-md border border-white/20 hover:border-[#14B8A6]/60 focus-within:border-[#14B8A6] focus-within:shadow-[0_12px_30px_-14px_rgba(20,184,166,0.35)] rounded-2xl p-2 flex flex-col sm:flex-row gap-2 transition-all duration-200 shadow-lg"
+                  className="bg-slate-950/72 backdrop-blur-md border border-white/20 hover:border-[#14B8A6]/60 focus-within:border-[#14B8A6] focus-within:shadow-[0_12px_30px_-14px_rgba(20,184,166,0.35)] rounded-2xl p-2 flex flex-col sm:flex-row gap-2 transition-all duration-200 shadow-lg"
                 >
                   <div className="relative flex-1">
                     <Search
@@ -725,7 +725,7 @@ export function HomeShowcase({
         <BackgroundSlideshow
           slides={STATS_BG_SLIDES}
           intervalMs={5000}
-          scrimClassName="bg-gradient-to-r from-slate-950/70 via-[#0F172A]/56 to-slate-950/65"
+          scrimClassName="bg-gradient-to-r from-slate-950/72 via-[#0F172A]/60 to-slate-950/66"
         />
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
           {[
@@ -748,7 +748,7 @@ export function HomeShowcase({
           ].map((item) => (
             <div
               key={item.stat}
-              className="rounded-2xl bg-slate-950/55 backdrop-blur-md border border-white/15 hover:border-[#14B8A6]/60 p-4 sm:p-5 transition-all duration-200"
+              className="rounded-2xl bg-slate-950/72 backdrop-blur-md border border-white/15 hover:border-[#14B8A6]/60 p-4 sm:p-5 transition-all duration-200"
             >
               <p className="text-2xl sm:text-3xl font-bold text-white tabular-nums tracking-tight">
                 {item.stat}
@@ -766,7 +766,7 @@ export function HomeShowcase({
         <BackgroundSlideshow
           slides={CATEGORIES_BG_SLIDES}
           intervalMs={5000}
-          scrimClassName="bg-gradient-to-r from-slate-950/72 via-[#0F172A]/60 to-slate-950/66"
+          scrimClassName="bg-gradient-to-r from-slate-950/74 via-[#0F172A]/62 to-slate-950/68"
         />
 
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
@@ -787,7 +787,7 @@ export function HomeShowcase({
               type="button"
               onClick={() => setCategoriesPaused((p) => !p)}
               aria-label={categoriesPaused ? 'Resume category stream' : 'Pause category stream'}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-white/20 bg-slate-950/55 backdrop-blur-md text-xs font-semibold text-white hover:border-[#14B8A6] hover:text-[#5EEAD4] transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-white/20 bg-slate-950/72 backdrop-blur-md text-xs font-semibold text-white hover:border-[#14B8A6] hover:text-[#5EEAD4] transition-colors"
             >
               {categoriesPaused ? (
                 <>
@@ -833,7 +833,7 @@ export function HomeShowcase({
                       key={`${dupIndex}-${category.id}`}
                       href={`/category/${category.slug}`}
                       tabIndex={dupIndex === 1 ? -1 : undefined}
-                      className="group glow-card shrink-0 w-[272px] sm:w-[296px] bg-slate-950/70 backdrop-blur-md border border-white/15 hover:border-[#14B8A6]/65 rounded-2xl overflow-hidden hover:-translate-y-1 flex flex-col justify-between"
+                      className="group glow-card shrink-0 w-[272px] sm:w-[296px] bg-slate-950/76 backdrop-blur-md border border-white/15 hover:border-[#14B8A6]/65 rounded-2xl overflow-hidden hover:-translate-y-1 flex flex-col justify-between"
                     >
                       <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-900">
                         <SmartImage
@@ -863,7 +863,7 @@ export function HomeShowcase({
                             aria-hidden="true"
                           />
                         </div>
-                        <p className="text-xs text-slate-300 line-clamp-2 leading-relaxed">
+                        <p className="text-xs text-slate-200 line-clamp-2 leading-relaxed">
                           {category.description}
                         </p>
                       </div>
@@ -881,7 +881,7 @@ export function HomeShowcase({
         <BackgroundSlideshow
           slides={FEATURED_BG_SLIDES}
           intervalMs={5000}
-          scrimClassName="bg-gradient-to-r from-slate-950/72 via-[#0F172A]/60 to-slate-950/66"
+          scrimClassName="bg-gradient-to-r from-slate-950/74 via-[#0F172A]/62 to-slate-950/68"
         />
 
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-9 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
@@ -901,7 +901,7 @@ export function HomeShowcase({
               type="button"
               onClick={() => setFeaturedPaused((p) => !p)}
               aria-label={featuredPaused ? 'Resume featured professionals' : 'Pause featured professionals'}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-white/20 bg-slate-950/55 backdrop-blur-md text-xs font-semibold text-white hover:border-[#14B8A6] hover:text-[#5EEAD4] transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-white/20 bg-slate-950/72 backdrop-blur-md text-xs font-semibold text-white hover:border-[#14B8A6] hover:text-[#5EEAD4] transition-colors"
             >
               {featuredPaused ? (
                 <>
@@ -958,7 +958,7 @@ export function HomeShowcase({
         <BackgroundSlideshow
           slides={GALLERY_BG_SLIDES}
           intervalMs={5000}
-          scrimClassName="bg-gradient-to-r from-slate-950/72 via-[#0F172A]/60 to-slate-950/66"
+          scrimClassName="bg-gradient-to-r from-slate-950/74 via-[#0F172A]/62 to-slate-950/68"
         />
 
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-9 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
@@ -979,7 +979,7 @@ export function HomeShowcase({
               type="button"
               onClick={() => setGalleryPaused((p) => !p)}
               aria-label={galleryPaused ? 'Resume project gallery' : 'Pause project gallery'}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-white/20 bg-slate-950/55 backdrop-blur-md text-xs font-semibold text-white hover:border-[#14B8A6] hover:text-[#5EEAD4] transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-white/20 bg-slate-950/72 backdrop-blur-md text-xs font-semibold text-white hover:border-[#14B8A6] hover:text-[#5EEAD4] transition-colors"
             >
               {galleryPaused ? (
                 <>
@@ -1012,7 +1012,7 @@ export function HomeShowcase({
                     key={`${dupIndex}-${item.id}`}
                     href={`/providers/${item.providerId}`}
                     tabIndex={dupIndex === 1 ? -1 : undefined}
-                    className="group glow-card shrink-0 w-[305px] sm:w-[365px] rounded-2xl overflow-hidden border border-white/15 bg-slate-950/75 backdrop-blur-md hover:-translate-y-1.5 hover:border-[#14B8A6]/65"
+                    className="group glow-card shrink-0 w-[305px] sm:w-[365px] rounded-2xl overflow-hidden border border-white/15 bg-slate-950/76 backdrop-blur-md hover:-translate-y-1.5 hover:border-[#14B8A6]/65"
                   >
                     <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-900">
                       <SmartImage
@@ -1059,7 +1059,7 @@ export function HomeShowcase({
         <BackgroundSlideshow
           slides={TRUST_BG_SLIDES}
           intervalMs={5000}
-          scrimClassName="bg-gradient-to-r from-slate-950/72 via-[#0F172A]/60 to-slate-950/66"
+          scrimClassName="bg-gradient-to-r from-slate-950/74 via-[#0F172A]/62 to-slate-950/68"
         />
 
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
@@ -1088,10 +1088,10 @@ export function HomeShowcase({
               ].map((step) => (
                 <div
                   key={step.title}
-                  className="glow-card p-4 rounded-2xl border border-white/15 bg-slate-950/65 backdrop-blur-md hover:border-[#14B8A6]/60"
+                  className="glow-card p-4 rounded-2xl border border-white/15 bg-slate-950/74 backdrop-blur-md hover:border-[#14B8A6]/60"
                 >
                   <h3 className="text-base font-semibold text-white">{step.title}</h3>
-                  <p className="text-sm text-slate-300 mt-1.5 leading-relaxed">
+                  <p className="text-sm text-slate-200 mt-1.5 leading-relaxed">
                     {step.body}
                   </p>
                 </div>
@@ -1115,7 +1115,7 @@ export function HomeShowcase({
                 <h3 className="text-lg font-semibold text-white">
                   Verified client outcomes in Lagos
                 </h3>
-                <p className="text-xs text-slate-300 mt-0.5 tabular-nums">
+                <p className="text-xs text-slate-200 mt-0.5 tabular-nums">
                   Case {testimonialIndex + 1} of {TESTIMONIALS.length}
                 </p>
               </div>
@@ -1128,7 +1128,7 @@ export function HomeShowcase({
                     )
                   }
                   aria-label="Previous testimonial"
-                  className="w-9 h-9 rounded-xl border border-white/20 bg-slate-950/60 backdrop-blur-md text-white hover:border-[#14B8A6] hover:text-[#5EEAD4] flex items-center justify-center transition-colors"
+                  className="w-9 h-9 rounded-xl border border-white/20 bg-slate-950/74 backdrop-blur-md text-white hover:border-[#14B8A6] hover:text-[#5EEAD4] flex items-center justify-center transition-colors"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
@@ -1138,7 +1138,7 @@ export function HomeShowcase({
                     setTestimonialIndex((i) => (i + 1) % TESTIMONIALS.length)
                   }
                   aria-label="Next testimonial"
-                  className="w-9 h-9 rounded-xl border border-white/20 bg-slate-950/60 backdrop-blur-md text-white hover:border-[#14B8A6] hover:text-[#5EEAD4] flex items-center justify-center transition-colors"
+                  className="w-9 h-9 rounded-xl border border-white/20 bg-slate-950/74 backdrop-blur-md text-white hover:border-[#14B8A6] hover:text-[#5EEAD4] flex items-center justify-center transition-colors"
                 >
                   <ChevronRight className="w-4 h-4" />
                 </button>
@@ -1152,7 +1152,7 @@ export function HomeShowcase({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                className="glow-card bg-slate-950/70 backdrop-blur-md border border-white/15 rounded-2xl p-7 sm:p-8 space-y-5 shadow-lg"
+                className="glow-card bg-slate-950/76 backdrop-blur-md border border-white/15 rounded-2xl p-7 sm:p-8 space-y-5 shadow-lg"
               >
                 <p className="text-xs font-semibold text-[#D4A017]">
                   {activeTestimonial.project}
@@ -1160,7 +1160,7 @@ export function HomeShowcase({
                 <p className="text-base sm:text-lg text-white leading-relaxed font-medium">
                   &ldquo;{activeTestimonial.quote}&rdquo;
                 </p>
-                <footer className="pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
+                <footer className="pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-200">
                   <div>
                     <span className="font-semibold text-white">
                       {activeTestimonial.name}
@@ -1185,8 +1185,8 @@ export function HomeShowcase({
                   onClick={() => setTestimonialIndex(idx)}
                   className={`p-3.5 rounded-xl border text-left transition-all duration-150 backdrop-blur-md ${
                     idx === testimonialIndex
-                      ? 'bg-slate-950/80 border-[#14B8A6] shadow-[0_10px_24px_-12px_rgba(20,184,166,0.35)]'
-                      : 'bg-slate-950/50 border-white/15 hover:bg-slate-950/70 hover:border-white/30'
+                      ? 'bg-slate-950/88 border-[#14B8A6] shadow-[0_10px_24px_-12px_rgba(20,184,166,0.35)]'
+                      : 'bg-slate-950/70 border-white/15 hover:bg-slate-950/82 hover:border-white/30'
                   }`}
                 >
                   <p className="text-xs font-semibold text-white truncate">

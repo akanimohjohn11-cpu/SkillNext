@@ -53,14 +53,14 @@ export function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-40 h-16 bg-white/90 backdrop-blur-xl border-b border-slate-200/80 shadow-[0_1px_18px_-8px_rgba(15,23,42,0.12)]">
+    <header className="sticky top-0 z-40 h-16 bg-[#0F172A]/88 backdrop-blur-xl border-b border-white/10 shadow-[0_8px_30px_-14px_rgba(2,6,23,0.75)]">
       <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-6">
         {/* Zone 1: Custom Image Logo Mark + Styled SkillNest Wordmark */}
         <Link
           href="/"
-          className="group inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E]"
+          className="group inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14B8A6]"
         >
-          <span className="relative w-9 h-9 rounded-xl overflow-hidden ring-1 ring-[#D4A017]/45 shadow-sm transition-all duration-300 group-hover:scale-105 group-hover:shadow-[0_0_20px_-3px_rgba(15,118,110,0.45)]">
+          <span className="relative w-9 h-9 rounded-xl overflow-hidden ring-1 ring-[#D4A017]/55 shadow-sm transition-all duration-300 group-hover:scale-105 group-hover:shadow-[0_0_20px_-3px_rgba(20,184,166,0.5)]">
             <Image
               src={GENERATED_IMAGES.logo}
               alt="SkillNest emblem"
@@ -72,12 +72,12 @@ export function Navbar() {
             />
           </span>
           <span className="font-display text-[22px] leading-none tracking-[-0.03em] select-none flex items-baseline">
-            <span className="font-bold text-[#0F172A]">Skill</span>
-            <span className="font-semibold text-[#0F766E] ml-[1px] relative">
+            <span className="font-bold text-white">Skill</span>
+            <span className="font-semibold text-[#14B8A6] ml-[1px] relative">
               Nest
               <span
                 aria-hidden="true"
-                className="block h-[2.5px] w-full bg-gradient-to-r from-[#0F766E] via-[#D4A017] to-[#D4A017] rounded-full mt-[1px] origin-left scale-x-75 group-hover:scale-x-100 transition-transform duration-200"
+                className="block h-[2.5px] w-full bg-gradient-to-r from-[#14B8A6] via-[#D4A017] to-[#D4A017] rounded-full mt-[1px] origin-left scale-x-75 group-hover:scale-x-100 transition-transform duration-200"
               />
             </span>
           </span>
@@ -86,14 +86,14 @@ export function Navbar() {
         {/* Zone 2: Clean single-line nav links + modern Categories Drawdown */}
         <nav
           aria-label="Primary navigation"
-          className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600"
+          className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-300"
         >
           <Link
             href="/browse"
             className={`whitespace-nowrap shrink-0 py-1.5 border-b-2 transition-colors duration-150 ${
               pathname === '/browse'
-                ? 'text-[#0F172A] border-[#0F766E]'
-                : 'border-transparent hover:text-[#0F172A] hover:border-slate-300'
+                ? 'text-white border-[#14B8A6]'
+                : 'border-transparent hover:text-white hover:border-white/30'
             }`}
           >
             Browse Pros
@@ -107,14 +107,14 @@ export function Navbar() {
               aria-expanded={catMenuOpen}
               className={`group inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 px-3 py-1.5 rounded-xl border transition-all duration-200 ${
                 pathname.startsWith('/category') || catMenuOpen
-                  ? 'bg-[#0F766E]/8 text-[#0F172A] border-[#0F766E]/35 shadow-[0_0_20px_-6px_rgba(15,118,110,0.3)]'
-                  : 'bg-slate-50/80 border-slate-200/80 text-slate-700 hover:bg-white hover:text-[#0F172A] hover:border-[#0F766E]/40 hover:shadow-[0_6px_18px_-8px_rgba(15,118,110,0.28)]'
+                  ? 'bg-[#0F766E]/30 text-white border-[#14B8A6]/50 shadow-[0_0_20px_-6px_rgba(20,184,166,0.4)]'
+                  : 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/10 hover:text-white hover:border-[#14B8A6]/45'
               }`}
             >
               <span>Categories</span>
-              <span className="w-5 h-5 rounded-md bg-white border border-slate-200/90 flex items-center justify-center shadow-2xs group-hover:border-[#0F766E]/35 transition-colors">
+              <span className="w-5 h-5 rounded-md bg-slate-900/80 border border-white/15 flex items-center justify-center group-hover:border-[#14B8A6]/45 transition-colors">
                 <ChevronDown
-                  className={`w-3.5 h-3.5 text-[#0F766E] transition-transform duration-200 ${
+                  className={`w-3.5 h-3.5 text-[#5EEAD4] transition-transform duration-200 ${
                     catMenuOpen ? 'rotate-180' : ''
                   }`}
                   aria-hidden="true"
@@ -129,19 +129,19 @@ export function Navbar() {
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 8, scale: 0.97 }}
                   transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                  className="absolute left-0 top-full mt-3 w-[560px] bg-white/95 backdrop-blur-xl border border-slate-200/90 rounded-2xl shadow-[0_24px_60px_-15px_rgba(15,23,42,0.22)] p-4 z-50"
+                  className="absolute left-0 top-full mt-3 w-[560px] bg-slate-950/92 backdrop-blur-xl border border-white/15 rounded-2xl shadow-[0_24px_60px_-15px_rgba(2,6,23,0.8)] p-4 z-50"
                 >
-                  <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-100">
+                  <div className="flex items-center justify-between pb-3 mb-3 border-b border-white/10">
                     <div className="flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-[#0F766E]" />
-                      <span className="text-xs font-semibold text-slate-600">
+                      <span className="w-2 h-2 rounded-full bg-[#14B8A6]" />
+                      <span className="text-xs font-semibold text-slate-300">
                         Verified Nigerian Service Sectors
                       </span>
                     </div>
                     <Link
                       href="/browse"
                       onClick={() => setCatMenuOpen(false)}
-                      className="text-xs font-semibold text-[#0F766E] hover:text-[#0D5E58] inline-flex items-center gap-1"
+                      className="text-xs font-semibold text-[#5EEAD4] hover:text-white inline-flex items-center gap-1"
                     >
                       All 13 categories
                       <ArrowRight className="w-3 h-3" aria-hidden="true" />
@@ -158,16 +158,16 @@ export function Navbar() {
                         <Link
                           href={`/category/${cat.slug}`}
                           onClick={() => setCatMenuOpen(false)}
-                          className="group flex items-center gap-3 p-2.5 rounded-xl bg-white hover:bg-gradient-to-r hover:from-teal-50/70 hover:to-amber-50/40 border border-transparent hover:border-[#0F766E]/25 hover:shadow-[0_10px_24px_-14px_rgba(15,118,110,0.35)] transition-all duration-150"
+                          className="group flex items-center gap-3 p-2.5 rounded-xl bg-white/5 hover:bg-[#0F766E]/25 border border-white/10 hover:border-[#14B8A6]/45 transition-all duration-150"
                         >
-                          <span className="w-9 h-9 rounded-lg bg-[#F1F5F9] text-[#0F766E] group-hover:bg-[#0F766E] group-hover:text-white flex items-center justify-center shrink-0 transition-all duration-150 group-hover:scale-105">
+                          <span className="w-9 h-9 rounded-lg bg-[#0F766E]/25 text-[#5EEAD4] group-hover:bg-[#0F766E] group-hover:text-white flex items-center justify-center shrink-0 transition-all duration-150 group-hover:scale-105">
                             <CategoryIcon name={cat.iconName} className="w-4 h-4" />
                           </span>
                           <div className="min-w-0 flex-1">
-                            <p className="text-sm font-semibold text-[#0F172A] group-hover:text-[#0F766E] truncate">
+                            <p className="text-sm font-semibold text-white group-hover:text-[#5EEAD4] truncate">
                               {cat.name}
                             </p>
-                            <p className="text-[11px] text-slate-500 tabular-nums">
+                            <p className="text-[11px] text-slate-400 tabular-nums">
                               {cat.providerCount} verified pros
                             </p>
                           </div>
@@ -175,12 +175,12 @@ export function Navbar() {
                       </motion.div>
                     ))}
                   </div>
-                  <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                  <div className="mt-3 pt-3 border-t border-white/10 flex items-center justify-between text-xs text-slate-400">
                     <span>Looking for vetted engineers, solar or legal specialists?</span>
                     <Link
                       href="/signup?role=provider"
                       onClick={() => setCatMenuOpen(false)}
-                      className="font-semibold text-[#0F766E] hover:underline whitespace-nowrap"
+                      className="font-semibold text-[#D4A017] hover:underline whitespace-nowrap"
                     >
                       Join SkillNest →
                     </Link>
@@ -198,8 +198,8 @@ export function Navbar() {
                 href={link.href}
                 className={`whitespace-nowrap shrink-0 py-1.5 border-b-2 transition-colors duration-150 ${
                   active
-                    ? 'text-[#0F172A] border-[#0F766E]'
-                    : 'border-transparent hover:text-[#0F172A] hover:border-slate-300'
+                    ? 'text-white border-[#14B8A6]'
+                    : 'border-transparent hover:text-white hover:border-white/30'
                 }`}
               >
                 {link.label}
@@ -213,14 +213,14 @@ export function Navbar() {
           {user ? (
             <Link
               href={dashboardHref}
-              className="px-4 py-2 text-sm font-semibold text-white bg-[#0F766E] hover:bg-[#0D5E58] rounded-xl shadow-xs hover:shadow-[0_10px_24px_-8px_rgba(15,118,110,0.55)] transition-all duration-200 hover:-translate-y-0.5 whitespace-nowrap shrink-0"
+              className="px-4 py-2 text-sm font-semibold text-white bg-[#0F766E] hover:bg-[#14B8A6] rounded-xl shadow-xs hover:shadow-[0_10px_24px_-8px_rgba(20,184,166,0.55)] transition-all duration-200 hover:-translate-y-0.5 whitespace-nowrap shrink-0"
             >
               Dashboard
             </Link>
           ) : (
             <Link
               href="/login"
-              className="px-4 py-2 text-sm font-semibold text-white bg-[#0F766E] hover:bg-[#0D5E58] rounded-xl shadow-xs hover:shadow-[0_10px_24px_-8px_rgba(15,118,110,0.55)] transition-all duration-200 hover:-translate-y-0.5 whitespace-nowrap shrink-0"
+              className="px-4 py-2 text-sm font-semibold text-white bg-[#0F766E] hover:bg-[#14B8A6] rounded-xl shadow-xs hover:shadow-[0_10px_24px_-8px_rgba(20,184,166,0.55)] transition-all duration-200 hover:-translate-y-0.5 whitespace-nowrap shrink-0"
             >
               Sign In
             </Link>
@@ -235,16 +235,16 @@ export function Navbar() {
           aria-expanded={mobileOpen}
           className={`md:hidden group relative inline-flex items-center gap-2.5 h-10 pl-3 pr-2.5 rounded-xl border text-xs font-semibold transition-all duration-200 ${
             mobileOpen
-              ? 'bg-[#0F172A] text-white border-[#0F172A] shadow-[0_12px_28px_-10px_rgba(15,23,42,0.55)]'
-              : 'bg-white/95 text-[#0F172A] border-slate-200 hover:border-[#0F766E]/60 shadow-xs hover:shadow-[0_8px_22px_-10px_rgba(15,118,110,0.38)]'
+              ? 'bg-[#0F766E] text-white border-[#14B8A6] shadow-[0_12px_28px_-10px_rgba(20,184,166,0.5)]'
+              : 'bg-white/10 text-white border-white/20 hover:border-[#14B8A6]/60'
           }`}
         >
           <span>{mobileOpen ? 'Close' : 'Menu'}</span>
           <span
             className={`w-6 h-6 rounded-lg flex flex-col items-center justify-center gap-[4px] transition-colors ${
               mobileOpen
-                ? 'bg-white/10'
-                : 'bg-[#F1F5F9] group-hover:bg-[#0F766E]/10'
+                ? 'bg-slate-950/30'
+                : 'bg-white/10 group-hover:bg-[#14B8A6]/20'
             }`}
             aria-hidden="true"
           >
@@ -252,14 +252,14 @@ export function Navbar() {
               className={`block h-[1.75px] rounded-full transition-all duration-200 ${
                 mobileOpen
                   ? 'w-3.5 bg-amber-300 rotate-45 translate-y-[2.8px]'
-                  : 'w-3.5 bg-[#0F766E]'
+                  : 'w-3.5 bg-[#5EEAD4]'
               }`}
             />
             <span
               className={`block h-[1.75px] rounded-full transition-all duration-200 ${
                 mobileOpen
                   ? 'w-3.5 bg-amber-300 -rotate-45 -translate-y-[2.8px]'
-                  : 'w-2.5 bg-[#0F172A] self-end mr-[5px] group-hover:w-3.5 group-hover:mr-0'
+                  : 'w-2.5 bg-white self-end mr-[5px] group-hover:w-3.5 group-hover:mr-0'
               }`}
             />
           </span>
@@ -274,7 +274,7 @@ export function Navbar() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="md:hidden bg-white/98 backdrop-blur-xl border-b border-slate-200 px-4 py-5 space-y-4 shadow-2xl"
+            className="md:hidden bg-[#0F172A]/95 backdrop-blur-xl border-b border-white/15 px-4 py-5 space-y-4 shadow-2xl"
           >
             <nav className="grid grid-cols-1 gap-1.5" aria-label="Mobile navigation">
               {[
@@ -294,7 +294,7 @@ export function Navbar() {
                   <Link
                     href={item.href}
                     onClick={() => setMobileOpen(false)}
-                    className="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-[#0F172A] hover:bg-teal-50/70 hover:text-[#0F766E] transition-colors"
+                    className="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-200 hover:bg-white/10 hover:text-[#5EEAD4] transition-colors"
                   >
                     <span>{item.label}</span>
                     <ArrowRight className="w-4 h-4 text-slate-400" aria-hidden="true" />
@@ -303,20 +303,20 @@ export function Navbar() {
               ))}
             </nav>
 
-            <div className="pt-3 border-t border-slate-200 flex flex-col gap-2.5">
+            <div className="pt-3 border-t border-white/10 flex flex-col gap-2.5">
               {user ? (
                 <>
                   <Link
                     href={dashboardHref}
                     onClick={() => setMobileOpen(false)}
-                    className="w-full py-2.5 px-4 text-center text-sm font-semibold text-white bg-[#0F766E] rounded-xl"
+                    className="w-full py-2.5 px-4 text-center text-sm font-semibold text-white bg-[#0F766E] hover:bg-[#14B8A6] rounded-xl"
                   >
                     Open Dashboard ({user.fullName})
                   </Link>
                   <button
                     type="button"
                     onClick={handleSignOut}
-                    className="w-full py-2.5 px-4 text-center text-sm font-medium text-slate-700 bg-slate-100 rounded-xl"
+                    className="w-full py-2.5 px-4 text-center text-sm font-medium text-slate-200 bg-white/10 hover:bg-white/15 rounded-xl"
                   >
                     Sign Out
                   </button>
@@ -326,14 +326,14 @@ export function Navbar() {
                   <Link
                     href="/login"
                     onClick={() => setMobileOpen(false)}
-                    className="w-full py-2.5 px-4 text-center text-sm font-semibold text-white bg-[#0F766E] rounded-xl"
+                    className="w-full py-2.5 px-4 text-center text-sm font-semibold text-white bg-[#0F766E] hover:bg-[#14B8A6] rounded-xl"
                   >
                     Sign In
                   </Link>
                   <Link
                     href="/signup"
                     onClick={() => setMobileOpen(false)}
-                    className="w-full py-2.5 px-4 text-center text-sm font-semibold text-[#0F172A] border border-slate-300 rounded-xl"
+                    className="w-full py-2.5 px-4 text-center text-sm font-semibold text-white border border-white/25 hover:bg-white/10 rounded-xl"
                   >
                     Create Account
                   </Link>

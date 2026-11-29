@@ -13,7 +13,12 @@ import {
 import { GENERATED_IMAGES } from '@/lib/constants';
 import { generateId, getStore } from '@/lib/marketplace-store';
 import { ensureSupabaseProviderProfile } from '@/lib/marketplace-data';
-import { createServerSupabaseClient, isSupabaseServerConfigured } from '@/lib/supabase/server';
+import {
+  createServerSupabaseClient,
+  createServiceRoleSupabaseClient,
+  createSignupSupabaseClient,
+  isSupabaseServerConfigured,
+} from '@/lib/supabase/server';
 import { loginSchema, signupSchema } from '@/lib/validators';
 
 function getSafeNextPath(next: unknown, role: SessionUser['role']): string {
@@ -40,9 +45,40 @@ function getRequestOrigin(req: NextRequest): string {
   return req.nextUrl.origin;
 }
 
+function isEmailDeliveryError(message?: string | null): boolean {
+  if (!message) return false;
+  const lower = message.toLowerCase();
+  return (
+    lower.includes('rate limit') ||
+    lower.includes('over_email_send_rate_limit') ||
+    lower.includes('error sending') ||
+    lower.includes('smtp') ||
+    lower.includes('confirmation email') ||
+    lower.includes('mailer')
+  );
+}
+
+function formatEmailDeliveryError(rawMessage: string, confirmOrigin: string): string {
+  const lower = rawMessage.toLowerCase();
+  if (lower.includes('rate limit') || lower.includes('over_email_send_rate_limit')) {
+    return `Supabase's built-in email limit was reached (2 emails/hour on default SMTP). To continue immediately, turn OFF "Confirm email" in Supabase Dashboard → Authentication → Providers → Email, or configure Custom SMTP and add ${confirmOrigin}/auth/confirm to Redirect URLs.`;
+  }
+  return `Supabase could not deliver the confirmation email (${rawMessage}). Check Supabase Dashboard → Authentication → URL Configuration (add ${confirmOrigin}/auth/confirm) and Email Provider settings (or turn off "Confirm email" for instant signup).`;
+}
+
+interface ProviderUpgradeInput {
+  fullName?: string;
+  phone?: string;
+  location?: string;
+  businessName?: string;
+  categorySlug?: string;
+  headline?: string;
+}
+
 async function syncAuthenticatedUserProfile(
   supabase: NonNullable<Awaited<ReturnType<typeof createServerSupabaseClient>>>,
-  authUser: { id: string; email?: string | null; user_metadata?: Record<string, unknown> }
+  authUser: { id: string; email?: string | null; user_metadata?: Record<string, unknown> },
+  providerUpgrade?: ProviderUpgradeInput
 ): Promise<{ user: SessionUser; suspended: boolean }> {
   const meta = (authUser.user_metadata ?? {}) as Record<string, string | undefined>;
   const { data: profile } = await supabase
@@ -65,13 +101,22 @@ async function syncAuthenticatedUserProfile(
   }
 
   const rawRole = profile?.role || meta.role;
-  const role: SessionUser['role'] =
+  let role: SessionUser['role'] =
     rawRole === 'provider' || rawRole === 'admin' ? rawRole : 'client';
+  if (providerUpgrade && role === 'client') {
+    role = 'provider';
+  }
+
   const fullName =
+    providerUpgrade?.fullName?.trim() ||
     (profile?.full_name as string) ||
     meta.full_name ||
     (authUser.email ? authUser.email.split('@')[0] : 'SkillNest Member');
-  const location = (profile?.location as string) || meta.location || 'Victoria Island, Lagos';
+  const location =
+    providerUpgrade?.location?.trim() ||
+    (profile?.location as string) ||
+    meta.location ||
+    'Victoria Island, Lagos';
   const email = (authUser.email ?? '').trim().toLowerCase();
 
   if (!profile && email) {
@@ -79,10 +124,20 @@ async function syncAuthenticatedUserProfile(
       id: authUser.id,
       email,
       full_name: fullName,
-      phone: meta.phone || '',
+      phone: providerUpgrade?.phone?.trim() || meta.phone || '',
       role,
       location,
     });
+  } else if (providerUpgrade && profile && profile.role === 'client') {
+    await supabase
+      .from('profiles')
+      .update({
+        role: 'provider',
+        full_name: fullName,
+        location,
+        ...(providerUpgrade.phone?.trim() ? { phone: providerUpgrade.phone.trim() } : {}),
+      })
+      .eq('id', authUser.id);
   }
 
   if (role === 'provider') {
@@ -90,9 +145,9 @@ async function syncAuthenticatedUserProfile(
       userId: authUser.id,
       fullName,
       location,
-      businessName: meta.business_name,
-      categorySlug: meta.category_slug,
-      headline: meta.headline,
+      businessName: providerUpgrade?.businessName || meta.business_name,
+      categorySlug: providerUpgrade?.categorySlug || meta.category_slug,
+      headline: providerUpgrade?.headline || meta.headline,
     });
   }
 
@@ -108,11 +163,23 @@ async function syncAuthenticatedUserProfile(
   };
 }
 
+const providerUpgradeSchema = z
+  .object({
+    fullName: z.string().max(100).optional(),
+    phone: z.string().max(20).optional(),
+    location: z.string().max(100).optional(),
+    businessName: z.string().max(120).optional(),
+    categorySlug: z.string().max(60).optional(),
+    headline: z.string().max(140).optional(),
+  })
+  .optional();
+
 const actionSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('login'),
     email: loginSchema.shape.email,
     password: loginSchema.shape.password,
+    upgradeToProvider: providerUpgradeSchema,
   }),
   z.object({
     action: z.literal('signup'),
@@ -180,20 +247,31 @@ export async function POST(req: NextRequest) {
   // Supabase Auth path when configured
   if (isSupabaseServerConfigured() && data.action !== 'preview_role') {
     const supabase = await createServerSupabaseClient();
+    const signupClient = createSignupSupabaseClient();
     if (supabase) {
       if (data.action === 'login') {
         const { data: authData, error } = await supabase.auth.signInWithPassword({
-          email: data.email,
+          email: data.email.trim().toLowerCase(),
           password: data.password,
         });
         if (error || !authData.user) {
+          const isUnconfirmed = error?.message?.toLowerCase().includes('email not confirmed');
           return NextResponse.json(
-            { error: error?.message || 'Invalid credentials' },
+            {
+              error: isUnconfirmed
+                ? 'Your email has not been confirmed yet. Click the link or enter the 6-digit code from your inbox, or turn off "Confirm email" in Supabase Authentication settings.'
+                : error?.message || 'Invalid credentials',
+              needsEmailConfirmation: isUnconfirmed,
+            },
             { status: 401 }
           );
         }
 
-        const synced = await syncAuthenticatedUserProfile(supabase, authData.user);
+        const synced = await syncAuthenticatedUserProfile(
+          supabase,
+          authData.user,
+          data.upgradeToProvider
+        );
         if (synced.suspended) {
           await supabase.auth.signOut();
           return NextResponse.json(
@@ -202,67 +280,229 @@ export async function POST(req: NextRequest) {
           );
         }
 
-        return NextResponse.json({ user: synced.user });
+        return NextResponse.json({
+          user: synced.user,
+          redirectTo: getSafeNextPath(undefined, synced.user.role),
+        });
       }
 
       if (data.action === 'signup') {
+        const emailLower = data.email.trim().toLowerCase();
         const nextPath = getSafeNextPath(data.next, data.role);
         const emailRedirectTo = `${origin}/auth/confirm?next=${encodeURIComponent(nextPath)}`;
+        const providerUpgrade: ProviderUpgradeInput | undefined =
+          data.role === 'provider'
+            ? {
+                fullName: data.fullName,
+                phone: data.phone,
+                location: data.location,
+                businessName: data.businessName,
+                categorySlug: data.categorySlug,
+                headline: data.headline,
+              }
+            : undefined;
 
-        const { data: authData, error } = await supabase.auth.signUp({
-          email: data.email,
+        const userMeta = {
+          full_name: data.fullName.trim(),
+          phone: data.phone.trim(),
+          role: data.role,
+          location: data.location.trim(),
+          business_name: data.businessName?.trim(),
+          category_slug: data.categorySlug,
+          headline: data.headline?.trim(),
+        };
+
+        // Optional server-side service role fast path (bypasses email limits if configured)
+        const serviceRole = createServiceRoleSupabaseClient();
+        if (serviceRole) {
+          const { data: adminCreated, error: adminErr } =
+            await serviceRole.auth.admin.createUser({
+              email: emailLower,
+              password: data.password,
+              email_confirm: true,
+              user_metadata: userMeta,
+            });
+
+          if (adminCreated?.user) {
+            const { data: signedIn } = await supabase.auth.signInWithPassword({
+              email: emailLower,
+              password: data.password,
+            });
+            if (signedIn?.user) {
+              const synced = await syncAuthenticatedUserProfile(
+                supabase,
+                signedIn.user,
+                providerUpgrade
+              );
+              return NextResponse.json(
+                { user: synced.user, needsEmailConfirmation: false, redirectTo: nextPath },
+                { status: 201 }
+              );
+            }
+          } else if (
+            adminErr &&
+            (adminErr.message.toLowerCase().includes('already') ||
+              adminErr.message.toLowerCase().includes('registered'))
+          ) {
+            const { data: existingSignIn } = await supabase.auth.signInWithPassword({
+              email: emailLower,
+              password: data.password,
+            });
+            if (existingSignIn?.user) {
+              const synced = await syncAuthenticatedUserProfile(
+                supabase,
+                existingSignIn.user,
+                providerUpgrade
+              );
+              return NextResponse.json(
+                { user: synced.user, needsEmailConfirmation: false, redirectTo: nextPath },
+                { status: 200 }
+              );
+            }
+            return NextResponse.json(
+              {
+                error:
+                  'An account with this email already exists. Please sign in on the Login page or use a different email.',
+              },
+              { status: 409 }
+            );
+          }
+        }
+
+        const authClient = signupClient || supabase;
+        const { data: authData, error } = await authClient.auth.signUp({
+          email: emailLower,
           password: data.password,
           options: {
             emailRedirectTo,
-            data: {
-              full_name: data.fullName,
-              phone: data.phone,
-              role: data.role,
-              location: data.location,
-              business_name: data.businessName,
-              category_slug: data.categorySlug,
-              headline: data.headline,
-            },
+            data: userMeta,
           },
         });
-        if (error || !authData.user) {
+
+        // Handle existing user or silent duplicate (`identities: []` sends 0 emails!)
+        const isSilentDuplicate =
+          !error &&
+          Boolean(authData.user) &&
+          Array.isArray(authData.user?.identities) &&
+          authData.user.identities.length === 0;
+        const isExplicitDuplicate =
+          Boolean(error) &&
+          (error!.message.toLowerCase().includes('already registered') ||
+            error!.message.toLowerCase().includes('already exists'));
+
+        if (isSilentDuplicate || isExplicitDuplicate) {
+          const { data: existingLogin, error: loginErr } =
+            await supabase.auth.signInWithPassword({
+              email: emailLower,
+              password: data.password,
+            });
+
+          if (existingLogin?.user && !loginErr) {
+            const synced = await syncAuthenticatedUserProfile(
+              supabase,
+              existingLogin.user,
+              providerUpgrade
+            );
+            if (synced.suspended) {
+              await supabase.auth.signOut();
+              return NextResponse.json(
+                { error: 'This account has been suspended' },
+                { status: 403 }
+              );
+            }
+            return NextResponse.json(
+              { user: synced.user, needsEmailConfirmation: false, redirectTo: nextPath },
+              { status: 200 }
+            );
+          }
+
+          if (loginErr?.message?.toLowerCase().includes('email not confirmed')) {
+            const { error: resendErr } = await authClient.auth.resend({
+              type: 'signup',
+              email: emailLower,
+              options: { emailRedirectTo },
+            });
+            if (resendErr) {
+              return NextResponse.json(
+                {
+                  error: formatEmailDeliveryError(resendErr.message, origin),
+                  emailDeliveryBlocked: true,
+                  confirmUrlOrigin: origin,
+                },
+                { status: isEmailDeliveryError(resendErr.message) ? 429 : 400 }
+              );
+            }
+            return NextResponse.json(
+              {
+                user: {
+                  id: authData.user?.id || 'pending-user',
+                  email: emailLower,
+                  fullName: data.fullName,
+                  role: data.role,
+                  location: data.location,
+                },
+                needsEmailConfirmation: true,
+                resent: true,
+                redirectTo: nextPath,
+                confirmUrlOrigin: origin,
+              },
+              { status: 201 }
+            );
+          }
+
           return NextResponse.json(
-            { error: error?.message || 'Unable to create account' },
-            { status: 400 }
+            {
+              error:
+                'An account with this email already exists. Please sign in on the Login page with your existing password, or use a different email address.',
+            },
+            { status: 409 }
+          );
+        }
+
+        if (error || !authData.user) {
+          const rawMsg = error?.message || 'Unable to create account';
+          const deliveryBlocked = isEmailDeliveryError(rawMsg);
+          return NextResponse.json(
+            {
+              error: deliveryBlocked ? formatEmailDeliveryError(rawMsg, origin) : rawMsg,
+              emailDeliveryBlocked: deliveryBlocked,
+              confirmUrlOrigin: origin,
+            },
+            { status: rawMsg.toLowerCase().includes('rate limit') ? 429 : 400 }
           );
         }
 
         if (authData.session) {
-          await supabase.from('profiles').upsert({
-            id: authData.user.id,
-            email: data.email.trim().toLowerCase(),
-            full_name: data.fullName.trim(),
-            phone: data.phone.trim(),
-            role: data.role,
-            location: data.location.trim(),
+          // Ensure SSR cookie session is synced when signupClient was used
+          await supabase.auth.setSession({
+            access_token: authData.session.access_token,
+            refresh_token: authData.session.refresh_token,
           });
-
-          if (data.role === 'provider') {
-            await ensureSupabaseProviderProfile({
-              userId: authData.user.id,
-              fullName: data.fullName.trim(),
-              location: data.location.trim(),
-              businessName: data.businessName,
-              categorySlug: data.categorySlug,
-              headline: data.headline,
-            });
-          }
+          const synced = await syncAuthenticatedUserProfile(
+            supabase,
+            authData.user,
+            providerUpgrade
+          );
+          return NextResponse.json(
+            { user: synced.user, needsEmailConfirmation: false, redirectTo: nextPath },
+            { status: 201 }
+          );
         }
 
         const user: SessionUser = {
           id: authData.user.id,
-          email: data.email,
-          fullName: data.fullName,
+          email: emailLower,
+          fullName: data.fullName.trim(),
           role: data.role,
-          location: data.location,
+          location: data.location.trim(),
         };
         return NextResponse.json(
-          { user, needsEmailConfirmation: !authData.session, redirectTo: nextPath },
+          {
+            user,
+            needsEmailConfirmation: true,
+            redirectTo: nextPath,
+            confirmUrlOrigin: origin,
+          },
           { status: 201 }
         );
       }
@@ -299,18 +539,26 @@ export async function POST(req: NextRequest) {
       if (data.action === 'resend_confirmation') {
         const nextPath = getSafeNextPath(data.next, data.role || 'client');
         const emailRedirectTo = `${origin}/auth/confirm?next=${encodeURIComponent(nextPath)}`;
-        const { error } = await supabase.auth.resend({
+        const authClient = signupClient || supabase;
+        const { error } = await authClient.auth.resend({
           type: 'signup',
           email: data.email.trim().toLowerCase(),
           options: { emailRedirectTo },
         });
         if (error) {
+          const deliveryBlocked = isEmailDeliveryError(error.message);
           return NextResponse.json(
-            { error: error.message || 'Unable to resend confirmation email' },
-            { status: 400 }
+            {
+              error: deliveryBlocked
+                ? formatEmailDeliveryError(error.message, origin)
+                : error.message || 'Unable to resend confirmation email',
+              emailDeliveryBlocked: deliveryBlocked,
+              confirmUrlOrigin: origin,
+            },
+            { status: error.message.toLowerCase().includes('rate limit') ? 429 : 400 }
           );
         }
-        return NextResponse.json({ ok: true });
+        return NextResponse.json({ ok: true, confirmUrlOrigin: origin });
       }
     }
   }
@@ -340,7 +588,7 @@ export async function POST(req: NextRequest) {
     };
     const token = signSessionToken(sessionUser);
     const res = NextResponse.json({ user: sessionUser });
-    res.cookies.set(getSessionCookieConfig(token));
+    res.cookies.set(getSessionCookieConfig(token, req));
     return res;
   }
 
@@ -369,7 +617,7 @@ export async function POST(req: NextRequest) {
     };
     const token = signSessionToken(sessionUser);
     const res = NextResponse.json({ user: sessionUser });
-    res.cookies.set(getSessionCookieConfig(token));
+    res.cookies.set(getSessionCookieConfig(token, req));
     return res;
   }
 
@@ -453,7 +701,7 @@ export async function POST(req: NextRequest) {
   };
   const token = signSessionToken(sessionUser);
   const res = NextResponse.json({ user: sessionUser }, { status: 201 });
-  res.cookies.set(getSessionCookieConfig(token));
+  res.cookies.set(getSessionCookieConfig(token, req));
   return res;
 }
 
@@ -466,6 +714,6 @@ export async function DELETE(req: NextRequest) {
     await supabase?.auth.signOut();
   }
   const res = NextResponse.json({ ok: true });
-  res.cookies.set(getClearSessionCookieConfig());
+  res.cookies.set(getClearSessionCookieConfig(req));
   return res;
 }

@@ -9,13 +9,21 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Pause,
+  Play,
   Search,
   ShieldCheck,
   Star,
 } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Category, ProviderProfile } from '@/types';
-import { formatNaira, GENERATED_IMAGES, LAGOS_LOCATIONS } from '@/lib/constants';
+import {
+  CATEGORY_IMAGES,
+  formatNaira,
+  GENERATED_IMAGES,
+  LAGOS_LOCATIONS,
+} from '@/lib/constants';
+import { BackgroundSlideshow, SlideshowFrame } from '@/components/BackgroundSlideshow';
 import { CategoryIcon } from '@/components/CategoryIcon';
 import { ProviderCard } from '@/components/ProviderCard';
 import { SmartImage } from '@/components/SmartImage';
@@ -24,6 +32,155 @@ interface HomeShowcaseProps {
   categories: Category[];
   featuredProviders: ProviderProfile[];
 }
+
+const HERO_BG_SLIDES: SlideshowFrame[] = [
+  {
+    src: GENERATED_IMAGES.heroWaterfront,
+    alt: 'Contemporary Ikoyi waterfront residence architecture in Lagos at golden hour',
+  },
+  {
+    src: GENERATED_IMAGES.hero,
+    alt: 'Nigerian architects reviewing timber samples and blueprints in Victoria Island',
+  },
+  {
+    src: GENERATED_IMAGES.solarPortfolio,
+    alt: 'Clean hybrid lithium solar inverter installation in Lekki Phase 1 Lagos',
+  },
+  {
+    src: GENERATED_IMAGES.techEngineering,
+    alt: 'Software and systems engineers collaborating in a modern Lagos tech studio',
+  },
+  {
+    src: GENERATED_IMAGES.atelierPortfolio,
+    alt: 'Bespoke luxury bridal and formal tailoring atelier in Ikeja GRA Lagos',
+  },
+];
+
+const STATS_BG_SLIDES: SlideshowFrame[] = [
+  {
+    src: GENERATED_IMAGES.constructionBuild,
+    alt: 'COREN structural engineering and residential build in Lagos',
+  },
+  {
+    src: GENERATED_IMAGES.solarSetup,
+    alt: 'Commercial hybrid solar array engineered for Lagos estates',
+  },
+  {
+    src: GENERATED_IMAGES.techEngineering,
+    alt: 'Modern Nigerian technology engineering workspace in Yaba and Victoria Island',
+  },
+  {
+    src: GENERATED_IMAGES.creativeStudio,
+    alt: 'Commercial photography and creative production studio in Lagos',
+  },
+  {
+    src: GENERATED_IMAGES.residencePortfolio,
+    alt: 'Completed luxury Ikoyi living room and custom joinery handover',
+  },
+];
+
+const CATEGORIES_BG_SLIDES: SlideshowFrame[] = [
+  {
+    src: GENERATED_IMAGES.heroCraftsmanship,
+    alt: 'Master craftsmanship and precision studio build in Nigeria',
+  },
+  {
+    src: GENERATED_IMAGES.modernResidence,
+    alt: 'Modern architectural residence refit in Lagos',
+  },
+  {
+    src: GENERATED_IMAGES.culinaryKitchen,
+    alt: 'Executive Nigerian culinary kitchen preparation in Victoria Island',
+  },
+  {
+    src: GENERATED_IMAGES.autoWorkshop,
+    alt: 'Computerized automotive diagnostics bay in Ikeja Lagos',
+  },
+  {
+    src: GENERATED_IMAGES.boardroomPortfolio,
+    alt: 'Acoustic wood-paneled corporate boardroom in Victoria Island',
+  },
+];
+
+const FEATURED_BG_SLIDES: SlideshowFrame[] = [
+  {
+    src: GENERATED_IMAGES.boardroomPortfolio,
+    alt: 'Executive Victoria Island office fit-out by vetted professionals',
+  },
+  {
+    src: GENERATED_IMAGES.heroWaterfront,
+    alt: 'Ikoyi waterfront home engineering and architecture',
+  },
+  {
+    src: GENERATED_IMAGES.solarPortfolio,
+    alt: 'NEMSA-vetted hybrid lithium power installation',
+  },
+  {
+    src: GENERATED_IMAGES.atelierPortfolio,
+    alt: 'Ikeja GRA couture atelier studio craftsmanship',
+  },
+  {
+    src: GENERATED_IMAGES.creativeStudio,
+    alt: 'Editorial lighting and commercial creative studio in Lagos',
+  },
+];
+
+const GALLERY_BG_SLIDES: SlideshowFrame[] = [
+  {
+    src: GENERATED_IMAGES.residencePortfolio,
+    alt: 'Ikoyi residence interior architecture finish',
+  },
+  {
+    src: GENERATED_IMAGES.constructionBuild,
+    alt: 'Lagos structural concrete and build site supervision',
+  },
+  {
+    src: GENERATED_IMAGES.techEngineering,
+    alt: 'High-craft software and cloud systems studio in Lagos',
+  },
+  {
+    src: GENERATED_IMAGES.culinaryKitchen,
+    alt: 'Private catering and executive kitchen service in Lagos',
+  },
+];
+
+const TRUST_BG_SLIDES: SlideshowFrame[] = [
+  {
+    src: GENERATED_IMAGES.hero,
+    alt: 'Studio consultation and blueprint audit in Lagos',
+  },
+  {
+    src: GENERATED_IMAGES.boardroomPortfolio,
+    alt: 'Commercial governance and legal advisory workspace in Victoria Island',
+  },
+  {
+    src: GENERATED_IMAGES.heroWaterfront,
+    alt: 'Waterfront residential architecture in Ikoyi Lagos',
+  },
+  {
+    src: GENERATED_IMAGES.modernResidence,
+    alt: 'Completed modern Nigerian interior build',
+  },
+];
+
+const CTA_BG_SLIDES: SlideshowFrame[] = [
+  {
+    src: GENERATED_IMAGES.heroWaterfront,
+    alt: 'Ikoyi waterfront architecture at sunset',
+  },
+  {
+    src: GENERATED_IMAGES.constructionBuild,
+    alt: 'Verified Nigerian construction engineering team',
+  },
+  {
+    src: GENERATED_IMAGES.solarSetup,
+    alt: 'Clean renewable solar power array in Lagos',
+  },
+  {
+    src: GENERATED_IMAGES.creativeStudio,
+    alt: 'Commercial creative production studio in Lagos',
+  },
+];
 
 const HERO_DISPLAY_SLIDES = [
   {
@@ -48,33 +205,67 @@ const HERO_DISPLAY_SLIDES = [
     image: GENERATED_IMAGES.solarPortfolio,
     alt: 'Completed 10kVA hybrid lithium solar inverter installation in Lekki Phase 1 Lagos',
     badge: 'NEMSA & COREN Vetted',
-    rating: '4.9',
-    note: 'Commissioned hybrid power walls backed by 3-year workmanship warranty.',
-    providerId: 'prov-tunde-solar',
-    providerName: 'Balogun Solar & Power Engineering',
+    rating: '4.8',
+    note: 'Commissioned hybrid power walls backed by 2-year workmanship warranty.',
+    providerId: 'prov-chidi-energy',
+    providerName: 'VoltaicEdge Solar & Smart Systems',
     providerAvatar: GENERATED_IMAGES.techPortrait,
-    providerMeta: 'Lekki Phase 1 · 89 installations',
+    providerMeta: 'Lekki Phase 1 · 67 installations',
     metric1Label: 'Audit',
-    metric1Value: formatNaira(45000),
-    metric2Label: '10kVA Turnkey',
-    metric2Value: formatNaira(3200000),
-    responseTime: '< 45 mins',
+    metric1Value: formatNaira(65000),
+    metric2Label: '5kVA Hybrid',
+    metric2Value: formatNaira(420000),
+    responseTime: '< 2 hrs',
   },
   {
     id: 'slide-atelier',
     image: GENERATED_IMAGES.atelierPortfolio,
     alt: 'Bespoke luxury bridal and formal tailoring atelier in Ikeja GRA Lagos',
     badge: 'Portfolio Verified',
-    rating: '5.0',
-    note: 'Hand-beaded Aso-Oke and structured bridal tailoring with scheduled fittings.',
-    providerId: 'prov-zainab-couture',
-    providerName: 'Maison Bello Couture',
+    rating: '4.9',
+    note: 'Hand-beaded couture and executive tailoring with guaranteed fitting dates.',
+    providerId: 'prov-zainab-atelier',
+    providerName: 'House of Zayna Bespoke Atelier',
     providerAvatar: GENERATED_IMAGES.fashionPortrait,
-    providerMeta: 'Ikeja GRA · 134 commissions',
-    metric1Label: 'Consultation',
-    metric1Value: formatNaira(35000),
-    metric2Label: 'Bespoke Suit',
-    metric2Value: formatNaira(220000),
+    providerMeta: 'Ikeja GRA · 118 commissions',
+    metric1Label: 'Bespoke Suit',
+    metric1Value: formatNaira(120000),
+    metric2Label: 'Bridal Couture',
+    metric2Value: formatNaira(550000),
+    responseTime: '< 3 hrs',
+  },
+  {
+    id: 'slide-build',
+    image: GENERATED_IMAGES.constructionBuild,
+    alt: 'COREN structural engineering and civil construction site in Lagos',
+    badge: 'COREN & CAC Verified',
+    rating: '4.8',
+    note: 'Raft foundations, concrete audits, and turnkey site supervision across Lagos.',
+    providerId: 'prov-dapo-build',
+    providerName: 'Fashola Structural & Civil Works',
+    providerAvatar: GENERATED_IMAGES.builderPortrait,
+    providerMeta: 'Gbagada & Lekki · 31 builds',
+    metric1Label: 'Site Audit',
+    metric1Value: formatNaira(250000),
+    metric2Label: 'Supervision',
+    metric2Value: formatNaira(850000),
+    responseTime: '< 4 hrs',
+  },
+  {
+    id: 'slide-legal',
+    image: GENERATED_IMAGES.boardroomPortfolio,
+    alt: 'Executive legal and commercial advisory boardroom in Ikoyi Lagos',
+    badge: 'Nigerian Bar Verified',
+    rating: '4.9',
+    note: 'Alausa land title verification, CAC structuring, and commercial contracts.',
+    providerId: 'prov-kemi-legal',
+    providerName: 'Adeyemi & Co Commercial Counsel',
+    providerAvatar: GENERATED_IMAGES.lawyerPortrait,
+    providerMeta: 'Ikoyi · 89 advisories',
+    metric1Label: 'Contract Review',
+    metric1Value: formatNaira(95000),
+    metric2Label: 'Title Search',
+    metric2Value: formatNaira(175000),
     responseTime: '< 2 hrs',
   },
 ];
@@ -93,12 +284,12 @@ const PROJECT_GALLERY = [
   },
   {
     id: 'proj-solar',
-    title: '10kVA Lithium Hybrid Power Wall',
+    title: '15kVA Lithium Hybrid Power Wall',
     location: 'Lekki Phase 1, Lagos',
-    category: 'Solar & Power',
+    category: 'Solar & Smart Systems',
     image: GENERATED_IMAGES.solarPortfolio,
-    providerName: 'Balogun Solar & Power',
-    providerId: 'prov-tunde-solar',
+    providerName: 'VoltaicEdge Solar & Systems',
+    providerId: 'prov-chidi-energy',
     value: formatNaira(3200000),
     timeline: '4 days commissioning',
   },
@@ -106,34 +297,67 @@ const PROJECT_GALLERY = [
     id: 'proj-boardroom',
     title: 'Victoria Island Executive Boardroom',
     location: 'Victoria Island, Lagos',
-    category: 'Commercial Fit-Out',
+    category: 'Commercial Counsel & Fit-Out',
     image: GENERATED_IMAGES.boardroomPortfolio,
-    providerName: 'Adebayo Civil & Build',
-    providerId: 'prov-adebayo-build',
+    providerName: 'Adeyemi & Co Commercial Counsel',
+    providerId: 'prov-kemi-legal',
     value: formatNaira(6400000),
     timeline: '8 weeks build',
   },
   {
     id: 'proj-atelier',
-    title: 'Custom Traditional & Bridal Atelier',
+    title: 'Emerald Silk & Bridal Atelier Capsule',
     location: 'Ikeja GRA, Lagos',
     category: 'Fashion & Couture',
     image: GENERATED_IMAGES.atelierPortfolio,
-    providerName: 'Maison Bello Couture',
-    providerId: 'prov-zainab-couture',
-    value: formatNaira(450000),
-    timeline: '2 weeks tailoring',
+    providerName: 'House of Zayna Atelier',
+    providerId: 'prov-zainab-atelier',
+    value: formatNaira(550000),
+    timeline: '3 weeks tailoring',
+  },
+  {
+    id: 'proj-construction',
+    title: 'Lekki Raft Foundation & Steel Frame',
+    location: 'Gbagada & Lekki, Lagos',
+    category: 'Construction & Civil',
+    image: GENERATED_IMAGES.constructionBuild,
+    providerName: 'Fashola Structural & Civil',
+    providerId: 'prov-dapo-build',
+    value: formatNaira(8900000),
+    timeline: '10 weeks frame',
+  },
+  {
+    id: 'proj-tech',
+    title: 'Fintech Cloud & Smart Office Integration',
+    location: 'Yaba, Lagos',
+    category: 'Technology',
+    image: GENERATED_IMAGES.techEngineering,
+    providerName: 'VoltaicEdge Smart Systems',
+    providerId: 'prov-chidi-energy',
+    value: formatNaira(1950000),
+    timeline: '3 weeks deployment',
+  },
+  {
+    id: 'proj-creative',
+    title: 'Ikoyi Hospitality Visual Campaign',
+    location: 'Ikoyi, Lagos',
+    category: 'Creative Studio',
+    image: GENERATED_IMAGES.creativeStudio,
+    providerName: 'Ikoyi Lens & Brand Studio',
+    providerId: 'prov-sade-creative',
+    value: formatNaira(680000),
+    timeline: '5 days production',
   },
   {
     id: 'proj-studio',
     title: 'Bespoke Timber & Concept Studio',
     location: 'Victoria Island, Lagos',
     category: 'Architectural Design',
-    image: GENERATED_IMAGES.hero,
+    image: GENERATED_IMAGES.heroWaterfront,
     providerName: 'Studio Okafor Architecture',
     providerId: 'prov-amara-atelier',
-    value: formatNaira(1850000),
-    timeline: '3 weeks blueprints',
+    value: formatNaira(2850000),
+    timeline: '4 weeks blueprints',
   },
 ];
 
@@ -144,7 +368,7 @@ const TESTIMONIALS = [
     location: 'Victoria Island, Lagos',
     project: 'Two-townhouse architectural & solar handover',
     quote:
-      'We needed an ARCON-registered architect and a NEMSA solar team for two Ikoyi townhouses under tight handover deadlines. Through SkillNext, both contractors delivered on schedule with transparent Naira milestones.',
+      'We needed an ARCON-registered architect and a NEMSA solar team for two Ikoyi townhouses under tight handover deadlines. Through SkillNest, both contractors delivered on schedule with transparent Naira milestones.',
   },
   {
     name: 'Chidinma Nwankwo',
@@ -152,7 +376,7 @@ const TESTIMONIALS = [
     location: 'Lekki Phase 1, Lagos',
     project: '45sqm outpatient reception refit',
     quote:
-      'Previously, sourcing reliable tradespeople in Lagos meant weeks of phone tag and unverified referrals. SkillNext let us compare verified portfolios and lock in our clinic refit within 48 hours.',
+      'Previously, sourcing reliable tradespeople in Lagos meant weeks of phone tag and unverified referrals. SkillNest let us compare verified portfolios and lock in our clinic refit within 48 hours.',
   },
   {
     name: 'Ibrahim Danjuma',
@@ -179,12 +403,28 @@ export function HomeShowcase({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedLocation, setSelectedLocation] = useState('All Lagos & Nigeria');
   const [heroSlideIndex, setHeroSlideIndex] = useState(0);
-  const [carouselIndex, setCarouselIndex] = useState(0);
+  const [heroPaused, setHeroPaused] = useState(false);
+  const [categoriesPaused, setCategoriesPaused] = useState(false);
+  const [featuredPaused, setFeaturedPaused] = useState(false);
+  const [galleryPaused, setGalleryPaused] = useState(false);
   const [testimonialIndex, setTestimonialIndex] = useState(0);
-  const categoryTrackRef = useRef<HTMLDivElement>(null);
-  const galleryTrackRef = useRef<HTMLDivElement>(null);
 
-  const maxStart = Math.max(0, featuredProviders.length - 3);
+  useEffect(() => {
+    if (heroPaused) return;
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+
+    const timer = setInterval(() => {
+      setHeroSlideIndex((i) => (i + 1) % HERO_DISPLAY_SLIDES.length);
+    }, 5000);
+
+    return () => clearInterval(timer);
+  }, [heroPaused]);
+
   const activeHero = HERO_DISPLAY_SLIDES[heroSlideIndex];
   const activeTestimonial = TESTIMONIALS[testimonialIndex];
 
@@ -198,29 +438,18 @@ export function HomeShowcase({
     router.push(`/browse${params.toString() ? `?${params.toString()}` : ''}`);
   };
 
-  const scrollHorizontal = (
-    ref: React.RefObject<HTMLDivElement | null>,
-    direction: 'prev' | 'next'
-  ) => {
-    if (!ref.current) return;
-    const distance = Math.max(320, ref.current.clientWidth * 0.72);
-    ref.current.scrollBy({
-      left: direction === 'next' ? distance : -distance,
-      behavior: 'smooth',
-    });
-  };
-
   return (
-    <div className="bg-[#F8FAFC] overflow-x-clip">
-      {/* 1. ELEVATED HERO SECTION WITH GLOWING INTERACTIVE DISPLAY CAROUSEL */}
-      <section className="relative border-b border-slate-200 bg-white overflow-hidden">
-        {/* Subtle atmospheric teal/gold radial accent behind hero */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-24 right-0 w-[560px] h-[560px] rounded-full bg-radial from-[#0F766E]/10 via-[#D4A017]/5 to-transparent blur-3xl"
+    <div className="bg-[#0F172A] text-white overflow-x-clip">
+      {/* 1. HERO SECTION WITH 5-SECOND BACKGROUND SLIDESHOW & AUTO-ROTATING SHOWCASE */}
+      <section className="relative border-b border-white/10 bg-[#0F172A] overflow-hidden">
+        <BackgroundSlideshow
+          slides={HERO_BG_SLIDES}
+          intervalMs={5000}
+          priorityFirst
+          scrimClassName="bg-gradient-to-r from-slate-950/72 via-[#0F172A]/60 to-slate-950/58"
         />
 
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-12 lg:pt-14 lg:pb-16">
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-12 lg:pt-14 lg:pb-16">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
             {/* Left Copy, Search & Dual CTAs */}
             <motion.div
@@ -230,13 +459,13 @@ export function HomeShowcase({
               className="lg:col-span-6 flex flex-col justify-between gap-7"
             >
               <div className="space-y-4">
-                <p className="text-sm font-semibold text-[#0F766E]">
+                <p className="text-sm font-semibold text-[#D4A017]">
                   Identity-verified craftsmanship across Lagos & Nigeria
                 </p>
-                <h1 className="text-[clamp(2.25rem,4vw,3.65rem)] font-bold tracking-tight text-[#0F172A] leading-[1.07] text-balance">
+                <h1 className="text-[clamp(2.25rem,4vw,3.65rem)] font-bold tracking-tight text-white leading-[1.07] text-balance drop-shadow-xs">
                   Hire trusted Nigerian professionals with proven work.
                 </h1>
-                <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl">
+                <p className="text-base sm:text-lg text-slate-200 leading-relaxed max-w-xl">
                   Connect directly with NIN-vetted architects, solar engineers, bespoke
                   designers, legal counsel, and master tradespeople. Compare transparent
                   Naira rates and real local portfolios before you book.
@@ -247,7 +476,7 @@ export function HomeShowcase({
               <div className="space-y-3">
                 <form
                   onSubmit={handleHeroSearch}
-                  className="bg-[#F8FAFC] border border-slate-200 hover:border-[#0F766E]/45 focus-within:border-[#0F766E] focus-within:shadow-[0_12px_30px_-14px_rgba(15,118,110,0.28)] rounded-2xl p-2 flex flex-col sm:flex-row gap-2 transition-all duration-200 shadow-xs"
+                  className="bg-slate-950/65 backdrop-blur-md border border-white/20 hover:border-[#14B8A6]/60 focus-within:border-[#14B8A6] focus-within:shadow-[0_12px_30px_-14px_rgba(20,184,166,0.35)] rounded-2xl p-2 flex flex-col sm:flex-row gap-2 transition-all duration-200 shadow-lg"
                 >
                   <div className="relative flex-1">
                     <Search
@@ -260,14 +489,14 @@ export function HomeShowcase({
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Try solar installer, architect, lawyer..."
                       aria-label="Search skills or services"
-                      className="w-full h-11 pl-10 pr-3 bg-white border border-slate-200 rounded-xl text-sm text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:border-[#0F766E]"
+                      className="w-full h-11 pl-10 pr-3 bg-white/95 border border-white/30 rounded-xl text-sm text-[#0F172A] placeholder:text-slate-500 focus:outline-none focus:border-[#14B8A6]"
                     />
                   </div>
                   <select
                     value={selectedLocation}
                     onChange={(e) => setSelectedLocation(e.target.value)}
                     aria-label="Filter by Lagos neighborhood or city"
-                    className="h-11 px-3 bg-white border border-slate-200 rounded-xl text-sm text-slate-700 focus:outline-none focus:border-[#0F766E]"
+                    className="h-11 px-3 bg-white/95 border border-white/30 rounded-xl text-sm text-slate-800 focus:outline-none focus:border-[#14B8A6]"
                   >
                     {LAGOS_LOCATIONS.map((loc) => (
                       <option key={loc} value={loc}>
@@ -277,20 +506,20 @@ export function HomeShowcase({
                   </select>
                   <button
                     type="submit"
-                    className="h-11 px-5 bg-[#0F766E] hover:bg-[#0D5E58] text-white text-sm font-semibold rounded-xl transition-all duration-200 hover:shadow-[0_10px_24px_-8px_rgba(15,118,110,0.5)] whitespace-nowrap shrink-0"
+                    className="h-11 px-5 bg-[#0F766E] hover:bg-[#14B8A6] text-white text-sm font-semibold rounded-xl transition-all duration-200 hover:shadow-[0_10px_24px_-8px_rgba(20,184,166,0.5)] whitespace-nowrap shrink-0"
                   >
                     Search Pros
                   </button>
                 </form>
 
                 {/* Quick text links */}
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-500">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-300">
                   <span>Popular in Lagos:</span>
                   {QUICK_SEARCH_TERMS.map((item) => (
                     <Link
                       key={item.label}
                       href={item.href}
-                      className="font-medium text-slate-700 hover:text-[#0F766E] underline underline-offset-4 decoration-slate-300 hover:decoration-[#0F766E] transition-colors"
+                      className="font-semibold text-white hover:text-[#5EEAD4] underline underline-offset-4 decoration-white/35 hover:decoration-[#5EEAD4] transition-colors"
                     >
                       {item.label}
                     </Link>
@@ -302,7 +531,7 @@ export function HomeShowcase({
               <div className="flex flex-wrap items-center gap-4">
                 <Link
                   href="/browse"
-                  className="group inline-flex items-center justify-center gap-2 px-6 py-3 bg-[#0F766E] hover:bg-[#0D5E58] text-white text-sm font-semibold rounded-xl transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_30px_-10px_rgba(15,118,110,0.55)] whitespace-nowrap shrink-0"
+                  className="group inline-flex items-center justify-center gap-2 px-6 py-3 bg-[#0F766E] hover:bg-[#14B8A6] text-white text-sm font-semibold rounded-xl transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_30px_-10px_rgba(20,184,166,0.55)] whitespace-nowrap shrink-0"
                 >
                   Find a Pro
                   <ArrowRight
@@ -312,46 +541,50 @@ export function HomeShowcase({
                 </Link>
                 <Link
                   href="/signup?role=provider"
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-white hover:bg-slate-50 text-[#0F172A] border border-slate-300 hover:border-[#0F766E] text-sm font-semibold rounded-xl transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md whitespace-nowrap shrink-0"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-white hover:bg-slate-100 text-[#0F172A] text-sm font-semibold rounded-xl transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md whitespace-nowrap shrink-0"
                 >
                   Become a Provider
                 </Link>
               </div>
             </motion.div>
 
-            {/* Right Interactive Showcase Frame with Ambient Teal/Gold Glow */}
-            <div className="lg:col-span-6 relative">
+            {/* Right Interactive Showcase Frame with 5s Auto-Rotation */}
+            <div
+              className="lg:col-span-6 relative"
+              onMouseEnter={() => setHeroPaused(true)}
+              onMouseLeave={() => setHeroPaused(false)}
+            >
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute -inset-3 rounded-3xl bg-gradient-to-tr from-[#0F766E]/20 via-[#D4A017]/12 to-transparent blur-2xl opacity-75"
+                className="pointer-events-none absolute -inset-3 rounded-3xl bg-gradient-to-tr from-[#0F766E]/20 via-[#D4A017]/14 to-transparent blur-2xl opacity-80"
               />
               <motion.div
                 initial={{ opacity: 0, scale: 0.985 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-                className="relative min-h-[400px] lg:min-h-[500px] h-full rounded-2xl overflow-hidden border border-slate-200/90 bg-slate-900 shadow-[0_24px_55px_-18px_rgba(15,23,42,0.35)] group"
+                className="relative min-h-[410px] lg:min-h-[500px] h-full rounded-2xl overflow-hidden border border-slate-200/90 bg-slate-900 shadow-[0_24px_55px_-18px_rgba(15,23,42,0.35)] group"
               >
                 <AnimatePresence mode="wait">
                   <motion.div
                     key={activeHero.id}
-                    initial={{ opacity: 0.35, scale: 1.03 }}
+                    initial={{ opacity: 0.3, scale: 1.03 }}
                     animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0.35 }}
-                    transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+                    exit={{ opacity: 0.3 }}
+                    transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
                     className="absolute inset-0"
                   >
                     <SmartImage
                       src={activeHero.image}
                       alt={activeHero.alt}
                       fill
-                      priority
+                      priority={heroSlideIndex === 0}
                       sizes="(max-width: 1024px) 100vw, 50vw"
                       className="object-cover transition-transform duration-700 group-hover:scale-[1.03]"
                     />
                   </motion.div>
                 </AnimatePresence>
 
-                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-slate-950/20" />
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-slate-950/20" />
 
                 {/* Top Left: Hero Showcase Carousel Controls */}
                 <div className="absolute top-5 left-5 flex items-center gap-2 z-10">
@@ -377,7 +610,7 @@ export function HomeShowcase({
                   >
                     <ChevronRight className="w-4 h-4" />
                   </button>
-                  <div className="hidden sm:flex items-center gap-1.5 ml-1 px-2.5 py-1.5 rounded-xl bg-slate-950/45 backdrop-blur-md">
+                  <div className="hidden sm:flex items-center gap-1.5 ml-1 px-2.5 py-1.5 rounded-xl bg-slate-950/50 backdrop-blur-md">
                     {HERO_DISPLAY_SLIDES.map((s, idx) => (
                       <button
                         key={s.id}
@@ -484,75 +717,93 @@ export function HomeShowcase({
               </motion.div>
             </div>
           </div>
-
-          {/* 4-Column Full-Width Trust Strip */}
-          <div className="mt-12 pt-8 border-t border-slate-200 grid grid-cols-2 lg:grid-cols-4 gap-4">
-            {[
-              {
-                stat: '600+',
-                desc: 'Vetted specialists across 13 Nigerian sectors',
-              },
-              {
-                stat: '100%',
-                desc: 'Manual NIN, portfolio & credential screening',
-              },
-              {
-                stat: 'Under 2 hrs',
-                desc: 'Median first response from Lagos providers',
-              },
-              {
-                stat: '₦0 Fees',
-                desc: 'Free for clients to browse, post briefs & inquire',
-              },
-            ].map((item) => (
-              <div
-                key={item.stat}
-                className="glow-card p-3.5 rounded-xl border border-transparent hover:border-[#0F766E]/25 hover:bg-white transition-all"
-              >
-                <p className="text-2xl font-bold text-[#0F172A] tabular-nums">
-                  {item.stat}
-                </p>
-                <p className="text-sm text-slate-600 mt-1">{item.desc}</p>
-              </div>
-            ))}
-          </div>
         </div>
       </section>
 
-      {/* 2. CATEGORIES HORIZONTAL CAROUSEL + SECTOR HIGHLIGHTS */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+      {/* 2. DEDICATED TRUST METRICS STRIP WITH 5-SECOND BACKGROUND SLIDESHOW */}
+      <section className="relative overflow-hidden bg-[#0F172A] border-b border-white/10 py-10 sm:py-12">
+        <BackgroundSlideshow
+          slides={STATS_BG_SLIDES}
+          intervalMs={5000}
+          scrimClassName="bg-gradient-to-r from-slate-950/70 via-[#0F172A]/56 to-slate-950/65"
+        />
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+          {[
+            {
+              stat: '600+',
+              desc: 'Vetted specialists across 13 Nigerian sectors',
+            },
+            {
+              stat: '100%',
+              desc: 'Manual NIN, portfolio & credential screening',
+            },
+            {
+              stat: 'Under 2 hrs',
+              desc: 'Median first response from Lagos providers',
+            },
+            {
+              stat: '₦0 Fees',
+              desc: 'Free for clients to browse, post briefs & inquire',
+            },
+          ].map((item) => (
+            <div
+              key={item.stat}
+              className="rounded-2xl bg-slate-950/55 backdrop-blur-md border border-white/15 hover:border-[#14B8A6]/60 p-4 sm:p-5 transition-all duration-200"
+            >
+              <p className="text-2xl sm:text-3xl font-bold text-white tabular-nums tracking-tight">
+                {item.stat}
+              </p>
+              <p className="text-xs sm:text-sm text-slate-200 mt-1.5 leading-snug">
+                {item.desc}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 3. MOVING SKILL CATEGORIES (RIGHT TO LEFT) + 5-SECOND BACKGROUND SLIDESHOW */}
+      <section className="relative overflow-hidden bg-[#0F172A] border-b border-white/10 py-16">
+        <BackgroundSlideshow
+          slides={CATEGORIES_BG_SLIDES}
+          intervalMs={5000}
+          scrimClassName="bg-gradient-to-r from-slate-950/72 via-[#0F172A]/60 to-slate-950/66"
+        />
+
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A]">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#D4A017]">
+              13 Vetted Sectors
+            </p>
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white mt-1">
               Explore Nigerian Skill Categories
             </h2>
-            <p className="text-base text-slate-600 mt-2 max-w-2xl">
+            <p className="text-base text-slate-200 mt-2 max-w-2xl">
               From Ikoyi residential renovations to Lekki solar installations and CAC
-              corporate filings, glide across all 13 vetted service sectors.
+              corporate filings, explore moving showcases across all 13 vetted sectors.
             </p>
           </div>
           <div className="flex items-center gap-3 shrink-0">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => scrollHorizontal(categoryTrackRef, 'prev')}
-                aria-label="Scroll categories left"
-                className="w-10 h-10 rounded-xl border border-slate-200 bg-white text-slate-700 hover:border-[#0F766E] hover:text-[#0F766E] hover:shadow-sm flex items-center justify-center transition-all"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollHorizontal(categoryTrackRef, 'next')}
-                aria-label="Scroll categories right"
-                className="w-10 h-10 rounded-xl border border-slate-200 bg-white text-slate-700 hover:border-[#0F766E] hover:text-[#0F766E] hover:shadow-sm flex items-center justify-center transition-all"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setCategoriesPaused((p) => !p)}
+              aria-label={categoriesPaused ? 'Resume category stream' : 'Pause category stream'}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-white/20 bg-slate-950/55 backdrop-blur-md text-xs font-semibold text-white hover:border-[#14B8A6] hover:text-[#5EEAD4] transition-colors"
+            >
+              {categoriesPaused ? (
+                <>
+                  <Play className="w-3.5 h-3.5" aria-hidden="true" />
+                  Play
+                </>
+              ) : (
+                <>
+                  <Pause className="w-3.5 h-3.5" aria-hidden="true" />
+                  Pause
+                </>
+              )}
+            </button>
             <Link
               href="/browse"
-              className="group text-sm font-semibold text-[#0F766E] hover:text-[#0D5E58] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ml-1"
+              className="group text-sm font-semibold text-[#5EEAD4] hover:text-white inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               View all
               <ArrowRight
@@ -564,206 +815,259 @@ export function HomeShowcase({
         </div>
 
         <div
-          ref={categoryTrackRef}
-          className="flex gap-4 overflow-x-auto no-scrollbar snap-x snap-mandatory pb-3 -mx-1 px-1"
+          className="relative z-10 marquee-group overflow-hidden py-2"
+          data-paused={categoriesPaused ? 'true' : 'false'}
         >
-          {categories.map((category) => (
-            <Link
-              key={category.id}
-              href={`/category/${category.slug}`}
-              className="group glow-card snap-start shrink-0 w-[268px] sm:w-[290px] bg-white border border-slate-200/90 hover:border-[#0F766E]/55 rounded-2xl p-5 hover:-translate-y-1 flex flex-col justify-between gap-4 relative overflow-hidden"
-            >
+          <div className="marquee-track">
+            {[0, 1].map((dupIndex) => (
               <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#0F766E] to-[#D4A017] opacity-0 group-hover:opacity-100 transition-opacity duration-200"
-              />
-              <div className="flex items-start justify-between gap-3">
-                <div className="w-11 h-11 rounded-xl bg-[#F1F5F9] text-[#0F766E] group-hover:bg-[#0F766E] group-hover:text-white group-hover:shadow-[0_10px_20px_-8px_rgba(15,118,110,0.5)] flex items-center justify-center transition-all duration-200 group-hover:scale-105 shrink-0">
-                  <CategoryIcon name={category.iconName} className="w-5 h-5" />
-                </div>
-                <span className="text-xs font-medium text-slate-500 tabular-nums inline-flex items-center gap-1">
-                  {category.providerCount} pros
-                  <ArrowUpRight
-                    className="w-3.5 h-3.5 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 text-[#0F766E] transition-all duration-150"
-                    aria-hidden="true"
-                  />
-                </span>
-              </div>
-              <div>
-                <h3 className="text-base font-semibold text-[#0F172A] group-hover:text-[#0F766E] transition-colors">
-                  {category.name}
-                </h3>
-                <p className="text-xs text-slate-600 mt-1.5 line-clamp-2 leading-relaxed">
-                  {category.description}
-                </p>
-              </div>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* 3. FEATURED PROVIDERS CAROUSEL */}
-      <section className="bg-[#F1F5F9] border-y border-slate-200 py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
-            <div>
-              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A]">
-                Featured Lagos & Nigerian Professionals
-              </h2>
-              <p className="text-base text-slate-600 mt-2">
-                Identity-verified specialists with real portfolios and audited client reviews.
-              </p>
-            </div>
-            <div className="flex items-center gap-3 shrink-0">
-              <div className="flex items-center gap-1.5">
-                {Array.from({ length: maxStart + 1 }).map((_, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => setCarouselIndex(idx)}
-                    aria-label={`Show featured slide ${idx + 1}`}
-                    className={`h-2 rounded-full transition-all duration-200 ${
-                      carouselIndex === idx
-                        ? 'w-6 bg-[#0F766E]'
-                        : 'w-2 bg-slate-300 hover:bg-slate-400'
-                    }`}
-                  />
-                ))}
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setCarouselIndex((i) => Math.max(0, i - 1))}
-                  disabled={carouselIndex === 0}
-                  aria-label="Previous featured providers"
-                  className="w-10 h-10 rounded-xl border border-slate-300 bg-white text-slate-700 hover:border-[#0F766E] hover:text-[#0F766E] disabled:opacity-40 flex items-center justify-center transition-colors"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCarouselIndex((i) => Math.min(maxStart, i + 1))}
-                  disabled={carouselIndex >= maxStart}
-                  aria-label="Next featured providers"
-                  className="w-10 h-10 rounded-xl border border-slate-300 bg-white text-slate-700 hover:border-[#0F766E] hover:text-[#0F766E] disabled:opacity-40 flex items-center justify-center transition-colors"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={carouselIndex}
-              initial={{ opacity: 0, x: 16 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -16 }}
-              transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
-            >
-              {featuredProviders
-                .slice(carouselIndex, carouselIndex + 3)
-                .map((provider) => (
-                  <ProviderCard key={provider.id} provider={provider} />
-                ))}
-            </motion.div>
-          </AnimatePresence>
-        </div>
-      </section>
-
-      {/* 4. VERIFIED LAGOS PROJECT GALLERY CAROUSEL */}
-      <section className="bg-white border-b border-slate-200 py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-9">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#0F766E]">
-                Live Work Showcase
-              </p>
-              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A] mt-1">
-                Verified Lagos Project Gallery
-              </h2>
-              <p className="text-base text-slate-600 mt-1.5 max-w-2xl">
-                Real photographed handovers across Ikoyi, Victoria Island, Lekki, and Ikeja
-                GRA—inspect scopes before requesting a quote.
-              </p>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => scrollHorizontal(galleryTrackRef, 'prev')}
-                aria-label="Previous completed project"
-                className="w-10 h-10 rounded-xl border border-slate-200 bg-white text-slate-700 hover:border-[#0F766E] hover:text-[#0F766E] hover:shadow-sm flex items-center justify-center transition-all"
+                key={`cat-set-${dupIndex}`}
+                aria-hidden={dupIndex === 1}
+                className="flex shrink-0 gap-4 pr-4"
               >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollHorizontal(galleryTrackRef, 'next')}
-                aria-label="Next completed project"
-                className="w-10 h-10 rounded-xl border border-slate-200 bg-white text-slate-700 hover:border-[#0F766E] hover:text-[#0F766E] hover:shadow-sm flex items-center justify-center transition-all"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-
-          <div
-            ref={galleryTrackRef}
-            className="flex gap-5 overflow-x-auto no-scrollbar snap-x snap-mandatory pb-3 -mx-1 px-1"
-          >
-            {PROJECT_GALLERY.map((item) => (
-              <Link
-                key={item.id}
-                href={`/providers/${item.providerId}`}
-                className="group glow-card snap-start shrink-0 w-[300px] sm:w-[360px] rounded-2xl overflow-hidden border border-slate-200/90 bg-white hover:-translate-y-1.5 hover:border-[#0F766E]/50"
-              >
-                <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100">
-                  <SmartImage
-                    src={item.image}
-                    alt={`${item.title} in ${item.location}`}
-                    fill
-                    sizes="(max-width: 640px) 300px, 360px"
-                    className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.06]"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/15 to-transparent" />
-                  <div className="absolute top-3.5 right-3.5 w-9 h-9 rounded-xl bg-white/90 backdrop-blur-md text-[#0F172A] group-hover:bg-[#0F766E] group-hover:text-white flex items-center justify-center shadow-md transition-colors">
-                    <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
-                  </div>
-                  <div className="absolute bottom-3.5 left-4 right-4 text-white">
-                    <p className="text-[11px] font-semibold text-amber-300">
-                      {item.category} · {item.location}
-                    </p>
-                    <h3 className="text-base font-bold leading-snug mt-0.5 line-clamp-1">
-                      {item.title}
-                    </h3>
-                  </div>
-                </div>
-                <div className="px-4 py-3.5 flex items-center justify-between gap-3 text-xs">
-                  <div className="min-w-0">
-                    <p className="font-semibold text-[#0F172A] truncate">
-                      {item.providerName}
-                    </p>
-                    <p className="text-slate-500 mt-0.5">{item.timeline}</p>
-                  </div>
-                  <span className="font-bold text-[#0F766E] tabular-nums shrink-0">
-                    {item.value}
-                  </span>
-                </div>
-              </Link>
+                {categories.map((category) => {
+                  const photoSrc =
+                    CATEGORY_IMAGES[category.slug] || GENERATED_IMAGES.hero;
+                  return (
+                    <Link
+                      key={`${dupIndex}-${category.id}`}
+                      href={`/category/${category.slug}`}
+                      tabIndex={dupIndex === 1 ? -1 : undefined}
+                      className="group glow-card shrink-0 w-[272px] sm:w-[296px] bg-slate-950/70 backdrop-blur-md border border-white/15 hover:border-[#14B8A6]/65 rounded-2xl overflow-hidden hover:-translate-y-1 flex flex-col justify-between"
+                    >
+                      <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-900">
+                        <SmartImage
+                          src={photoSrc}
+                          alt={`${category.name} professionals in Nigeria`}
+                          fill
+                          sizes="(max-width: 640px) 272px, 296px"
+                          className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.06]"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/15 to-transparent" />
+                        <div className="absolute bottom-3 left-3.5 right-3.5 flex items-center justify-between gap-2 text-white">
+                          <span className="w-9 h-9 rounded-xl bg-white/95 text-[#0F766E] group-hover:bg-[#0F766E] group-hover:text-white flex items-center justify-center shadow-sm transition-colors shrink-0">
+                            <CategoryIcon name={category.iconName} className="w-4 h-4" />
+                          </span>
+                          <span className="text-xs font-semibold text-amber-200 tabular-nums drop-shadow-xs">
+                            {category.providerCount} verified pros
+                          </span>
+                        </div>
+                      </div>
+                      <div className="p-4 flex-1 flex flex-col justify-between gap-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="text-base font-semibold text-white group-hover:text-[#5EEAD4] transition-colors truncate">
+                            {category.name}
+                          </h3>
+                          <ArrowUpRight
+                            className="w-4 h-4 text-[#5EEAD4] opacity-75 group-hover:opacity-100 transition-opacity shrink-0"
+                            aria-hidden="true"
+                          />
+                        </div>
+                        <p className="text-xs text-slate-300 line-clamp-2 leading-relaxed">
+                          {category.description}
+                        </p>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* 5. HOW IT WORKS + INTERACTIVE CLIENT OUTCOMES CAROUSEL */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
-          <div className="lg:col-span-5 space-y-6">
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A]">
-              How SkillNext protects every booking
+      {/* 4. FEATURED LAGOS & NIGERIAN PROFESSIONALS (MOVING CARDS + 5s BACKGROUND SLIDESHOW) */}
+      <section className="relative overflow-hidden bg-[#0F172A] border-b border-white/10 py-16">
+        <BackgroundSlideshow
+          slides={FEATURED_BG_SLIDES}
+          intervalMs={5000}
+          scrimClassName="bg-gradient-to-r from-slate-950/72 via-[#0F172A]/60 to-slate-950/66"
+        />
+
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-9 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#D4A017]">
+              Audited Portfolios
+            </p>
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white mt-1">
+              Featured Lagos & Nigerian Professionals
             </h2>
-            <p className="text-base text-slate-600 leading-relaxed">
+            <p className="text-base text-slate-200 mt-2">
+              Identity-verified specialists with high-resolution portfolios and audited client reviews.
+            </p>
+          </div>
+          <div className="flex items-center gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => setFeaturedPaused((p) => !p)}
+              aria-label={featuredPaused ? 'Resume featured professionals' : 'Pause featured professionals'}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-white/20 bg-slate-950/55 backdrop-blur-md text-xs font-semibold text-white hover:border-[#14B8A6] hover:text-[#5EEAD4] transition-colors"
+            >
+              {featuredPaused ? (
+                <>
+                  <Play className="w-3.5 h-3.5" aria-hidden="true" />
+                  Play
+                </>
+              ) : (
+                <>
+                  <Pause className="w-3.5 h-3.5" aria-hidden="true" />
+                  Pause
+                </>
+              )}
+            </button>
+            <Link
+              href="/browse"
+              className="group text-sm font-semibold text-[#5EEAD4] hover:text-white inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            >
+              Browse all pros
+              <ArrowRight
+                className="w-4 h-4 transition-transform duration-150 group-hover:translate-x-0.5"
+                aria-hidden="true"
+              />
+            </Link>
+          </div>
+        </div>
+
+        <div
+          className="relative z-10 marquee-group overflow-hidden py-2"
+          data-paused={featuredPaused ? 'true' : 'false'}
+        >
+          <div className="marquee-track marquee-track-slow">
+            {[0, 1].map((dupIndex) => (
+              <div
+                key={`feat-set-${dupIndex}`}
+                aria-hidden={dupIndex === 1}
+                className="flex shrink-0 gap-6 pr-6"
+              >
+                {featuredProviders.map((provider) => (
+                  <div
+                    key={`${dupIndex}-${provider.id}`}
+                    className="w-[315px] sm:w-[365px] shrink-0"
+                  >
+                    <ProviderCard provider={provider} variant="dark" />
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 5. VERIFIED LAGOS PROJECT GALLERY (RIGHT TO LEFT MOVING GALLERY + 5s BACKGROUND SLIDESHOW) */}
+      <section className="relative overflow-hidden bg-[#0F172A] border-b border-white/10 py-16">
+        <BackgroundSlideshow
+          slides={GALLERY_BG_SLIDES}
+          intervalMs={5000}
+          scrimClassName="bg-gradient-to-r from-slate-950/72 via-[#0F172A]/60 to-slate-950/66"
+        />
+
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-9 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#D4A017]">
+              Live Work Showcase
+            </p>
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white mt-1">
+              Verified Lagos Project Gallery
+            </h2>
+            <p className="text-base text-slate-200 mt-1.5 max-w-2xl">
+              Real photographed handovers across Ikoyi, Victoria Island, Lekki, Yaba, and
+              Ikeja GRA—inspect scopes before requesting a quote.
+            </p>
+          </div>
+          <div className="flex items-center gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => setGalleryPaused((p) => !p)}
+              aria-label={galleryPaused ? 'Resume project gallery' : 'Pause project gallery'}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-white/20 bg-slate-950/55 backdrop-blur-md text-xs font-semibold text-white hover:border-[#14B8A6] hover:text-[#5EEAD4] transition-colors"
+            >
+              {galleryPaused ? (
+                <>
+                  <Play className="w-3.5 h-3.5" aria-hidden="true" />
+                  Play
+                </>
+              ) : (
+                <>
+                  <Pause className="w-3.5 h-3.5" aria-hidden="true" />
+                  Pause
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+
+        <div
+          className="relative z-10 marquee-group overflow-hidden py-2"
+          data-paused={galleryPaused ? 'true' : 'false'}
+        >
+          <div className="marquee-track">
+            {[0, 1].map((dupIndex) => (
+              <div
+                key={`proj-set-${dupIndex}`}
+                aria-hidden={dupIndex === 1}
+                className="flex shrink-0 gap-5 pr-5"
+              >
+                {PROJECT_GALLERY.map((item) => (
+                  <Link
+                    key={`${dupIndex}-${item.id}`}
+                    href={`/providers/${item.providerId}`}
+                    tabIndex={dupIndex === 1 ? -1 : undefined}
+                    className="group glow-card shrink-0 w-[305px] sm:w-[365px] rounded-2xl overflow-hidden border border-white/15 bg-slate-950/75 backdrop-blur-md hover:-translate-y-1.5 hover:border-[#14B8A6]/65"
+                  >
+                    <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-900">
+                      <SmartImage
+                        src={item.image}
+                        alt={`${item.title} in ${item.location}`}
+                        fill
+                        sizes="(max-width: 640px) 305px, 365px"
+                        className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.06]"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/15 to-transparent" />
+                      <div className="absolute top-3.5 right-3.5 w-9 h-9 rounded-xl bg-white/90 backdrop-blur-md text-[#0F172A] group-hover:bg-[#0F766E] group-hover:text-white flex items-center justify-center shadow-md transition-colors">
+                        <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+                      </div>
+                      <div className="absolute bottom-3.5 left-4 right-4 text-white">
+                        <p className="text-[11px] font-semibold text-amber-300">
+                          {item.category} · {item.location}
+                        </p>
+                        <h3 className="text-base font-bold leading-snug mt-0.5 line-clamp-1">
+                          {item.title}
+                        </h3>
+                      </div>
+                    </div>
+                    <div className="px-4 py-3.5 flex items-center justify-between gap-3 text-xs">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-white truncate">
+                          {item.providerName}
+                        </p>
+                        <p className="text-slate-300 mt-0.5">{item.timeline}</p>
+                      </div>
+                      <span className="font-bold text-[#5EEAD4] tabular-nums shrink-0">
+                        {item.value}
+                      </span>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 6. HOW SKILLNEST PROTECTS EVERY BOOKING + CLIENT OUTCOMES (5s BACKGROUND SLIDESHOW) */}
+      <section className="relative overflow-hidden bg-[#0F172A] py-16 border-b border-white/10">
+        <BackgroundSlideshow
+          slides={TRUST_BG_SLIDES}
+          intervalMs={5000}
+          scrimClassName="bg-gradient-to-r from-slate-950/72 via-[#0F172A]/60 to-slate-950/66"
+        />
+
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
+          <div className="lg:col-span-5 space-y-6">
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+              How SkillNest protects every booking
+            </h2>
+            <p className="text-base text-slate-200 leading-relaxed">
               Every step is built around accountability—verifying real identities, real
               past projects, and clear written scope before work begins.
             </p>
@@ -784,10 +1088,10 @@ export function HomeShowcase({
               ].map((step) => (
                 <div
                   key={step.title}
-                  className="glow-card p-4 rounded-2xl border border-slate-200 bg-white hover:border-[#0F766E]/45"
+                  className="glow-card p-4 rounded-2xl border border-white/15 bg-slate-950/65 backdrop-blur-md hover:border-[#14B8A6]/60"
                 >
-                  <h3 className="text-base font-semibold text-[#0F172A]">{step.title}</h3>
-                  <p className="text-sm text-slate-600 mt-1.5 leading-relaxed">
+                  <h3 className="text-base font-semibold text-white">{step.title}</h3>
+                  <p className="text-sm text-slate-300 mt-1.5 leading-relaxed">
                     {step.body}
                   </p>
                 </div>
@@ -795,7 +1099,7 @@ export function HomeShowcase({
             </div>
             <Link
               href="/how-it-works"
-              className="group inline-flex items-center gap-2 text-sm font-semibold text-[#0F766E] hover:text-[#0D5E58]"
+              className="group inline-flex items-center gap-2 text-sm font-semibold text-[#5EEAD4] hover:text-white"
             >
               Read our vetting & safety standards
               <ArrowRight
@@ -808,10 +1112,10 @@ export function HomeShowcase({
           <div className="lg:col-span-7 space-y-5">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <h3 className="text-lg font-semibold text-[#0F172A]">
+                <h3 className="text-lg font-semibold text-white">
                   Verified client outcomes in Lagos
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+                <p className="text-xs text-slate-300 mt-0.5 tabular-nums">
                   Case {testimonialIndex + 1} of {TESTIMONIALS.length}
                 </p>
               </div>
@@ -824,7 +1128,7 @@ export function HomeShowcase({
                     )
                   }
                   aria-label="Previous testimonial"
-                  className="w-9 h-9 rounded-xl border border-slate-200 bg-white hover:border-[#0F766E] hover:text-[#0F766E] flex items-center justify-center transition-colors"
+                  className="w-9 h-9 rounded-xl border border-white/20 bg-slate-950/60 backdrop-blur-md text-white hover:border-[#14B8A6] hover:text-[#5EEAD4] flex items-center justify-center transition-colors"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
@@ -834,7 +1138,7 @@ export function HomeShowcase({
                     setTestimonialIndex((i) => (i + 1) % TESTIMONIALS.length)
                   }
                   aria-label="Next testimonial"
-                  className="w-9 h-9 rounded-xl border border-slate-200 bg-white hover:border-[#0F766E] hover:text-[#0F766E] flex items-center justify-center transition-colors"
+                  className="w-9 h-9 rounded-xl border border-white/20 bg-slate-950/60 backdrop-blur-md text-white hover:border-[#14B8A6] hover:text-[#5EEAD4] flex items-center justify-center transition-colors"
                 >
                   <ChevronRight className="w-4 h-4" />
                 </button>
@@ -848,23 +1152,23 @@ export function HomeShowcase({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                className="glow-card bg-white border border-slate-200 rounded-2xl p-7 sm:p-8 space-y-5 shadow-xs"
+                className="glow-card bg-slate-950/70 backdrop-blur-md border border-white/15 rounded-2xl p-7 sm:p-8 space-y-5 shadow-lg"
               >
-                <p className="text-xs font-semibold text-[#0F766E]">
+                <p className="text-xs font-semibold text-[#D4A017]">
                   {activeTestimonial.project}
                 </p>
-                <p className="text-base sm:text-lg text-[#0F172A] leading-relaxed font-medium">
+                <p className="text-base sm:text-lg text-white leading-relaxed font-medium">
                   &ldquo;{activeTestimonial.quote}&rdquo;
                 </p>
-                <footer className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                <footer className="pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
                   <div>
-                    <span className="font-semibold text-[#0F172A]">
+                    <span className="font-semibold text-white">
                       {activeTestimonial.name}
                     </span>
                     <span className="mx-1.5" aria-hidden="true">·</span>
                     <span>{activeTestimonial.role}</span>
                   </div>
-                  <span className="inline-flex items-center gap-1 text-[#0F766E] font-medium">
+                  <span className="inline-flex items-center gap-1 text-[#5EEAD4] font-medium">
                     <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                     {activeTestimonial.location}
                   </span>
@@ -879,16 +1183,16 @@ export function HomeShowcase({
                   key={item.name}
                   type="button"
                   onClick={() => setTestimonialIndex(idx)}
-                  className={`p-3.5 rounded-xl border text-left transition-all duration-150 ${
+                  className={`p-3.5 rounded-xl border text-left transition-all duration-150 backdrop-blur-md ${
                     idx === testimonialIndex
-                      ? 'bg-white border-[#0F766E] shadow-[0_10px_24px_-12px_rgba(15,118,110,0.3)]'
-                      : 'bg-white/60 border-slate-200 hover:bg-white hover:border-slate-300'
+                      ? 'bg-slate-950/80 border-[#14B8A6] shadow-[0_10px_24px_-12px_rgba(20,184,166,0.35)]'
+                      : 'bg-slate-950/50 border-white/15 hover:bg-slate-950/70 hover:border-white/30'
                   }`}
                 >
-                  <p className="text-xs font-semibold text-[#0F172A] truncate">
+                  <p className="text-xs font-semibold text-white truncate">
                     {item.name}
                   </p>
-                  <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                  <p className="text-[11px] text-slate-300 truncate mt-0.5">
                     {item.location}
                   </p>
                 </button>
@@ -898,26 +1202,27 @@ export function HomeShowcase({
         </div>
       </section>
 
-      {/* 6. CONVERSION BANNER */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
-        <div className="relative overflow-hidden bg-[#0F172A] rounded-2xl p-8 sm:p-12 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8 shadow-[0_24px_60px_-20px_rgba(15,23,42,0.5)]">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-24 -top-24 w-80 h-80 rounded-full bg-radial from-[#0F766E]/35 via-[#D4A017]/15 to-transparent blur-2xl"
+      {/* 7. CONVERSION BANNER WITH 5-SECOND BACKGROUND SLIDESHOW */}
+      <section className="bg-[#0F172A] max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+        <div className="relative overflow-hidden bg-[#0F172A] border border-white/15 rounded-2xl p-8 sm:p-12 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8 shadow-[0_24px_60px_-20px_rgba(2,6,23,0.75)]">
+          <BackgroundSlideshow
+            slides={CTA_BG_SLIDES}
+            intervalMs={5000}
+            scrimClassName="bg-gradient-to-r from-slate-950/72 via-[#0F172A]/60 to-slate-950/66"
           />
-          <div className="relative max-w-2xl space-y-3">
+          <div className="relative z-10 max-w-2xl space-y-3">
             <p className="text-sm font-medium text-[#D4A017]">
-              Ready to get started on SkillNext?
+              Ready to get started on SkillNest?
             </p>
             <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight text-balance">
               Book a vetted Lagos professional today, or list your craft for free.
             </h2>
-            <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
+            <p className="text-sm sm:text-base text-slate-200 leading-relaxed">
               Clients browse and message at zero cost. Providers keep 100% of direct
               service agreements with optional verification and featured placement.
             </p>
           </div>
-          <div className="relative flex flex-wrap items-center gap-3 shrink-0">
+          <div className="relative z-10 flex flex-wrap items-center gap-3 shrink-0">
             <Link
               href="/browse"
               className="px-6 py-3 bg-[#0F766E] hover:bg-[#14B8A6] text-white text-sm font-semibold rounded-xl transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-8px_rgba(20,184,166,0.45)] whitespace-nowrap"

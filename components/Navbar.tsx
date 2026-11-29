@@ -55,7 +55,7 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-40 h-16 bg-white/90 backdrop-blur-xl border-b border-slate-200/80 shadow-[0_1px_18px_-8px_rgba(15,23,42,0.12)]">
       <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-6">
-        {/* Zone 1: Custom Image Logo Mark + Styled SkillNext Wordmark */}
+        {/* Zone 1: Custom Image Logo Mark + Styled SkillNest Wordmark */}
         <Link
           href="/"
           className="group inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E]"
@@ -63,7 +63,7 @@ export function Navbar() {
           <span className="relative w-9 h-9 rounded-xl overflow-hidden ring-1 ring-[#D4A017]/45 shadow-sm transition-all duration-300 group-hover:scale-105 group-hover:shadow-[0_0_20px_-3px_rgba(15,118,110,0.45)]">
             <Image
               src={GENERATED_IMAGES.logo}
-              alt="SkillNext emblem"
+              alt="SkillNest emblem"
               width={36}
               height={36}
               priority
@@ -74,7 +74,7 @@ export function Navbar() {
           <span className="font-display text-[22px] leading-none tracking-[-0.03em] select-none flex items-baseline">
             <span className="font-bold text-[#0F172A]">Skill</span>
             <span className="font-semibold text-[#0F766E] ml-[1px] relative">
-              Next
+              Nest
               <span
                 aria-hidden="true"
                 className="block h-[2.5px] w-full bg-gradient-to-r from-[#0F766E] via-[#D4A017] to-[#D4A017] rounded-full mt-[1px] origin-left scale-x-75 group-hover:scale-x-100 transition-transform duration-200"
@@ -182,7 +182,7 @@ export function Navbar() {
                       onClick={() => setCatMenuOpen(false)}
                       className="font-semibold text-[#0F766E] hover:underline whitespace-nowrap"
                     >
-                      Join SkillNext →
+                      Join SkillNest →
                     </Link>
                   </div>
                 </motion.div>
@@ -280,9 +280,9 @@ export function Navbar() {
               {[
                 { href: '/browse', label: 'Browse Professionals' },
                 { href: '/category/construction', label: 'Explore Categories' },
-                { href: '/how-it-works', label: 'How SkillNext Works' },
+                { href: '/how-it-works', label: 'How SkillNest Works' },
                 { href: '/pricing', label: 'Pricing & Plans' },
-                { href: '/about', label: 'About SkillNext' },
+                { href: '/about', label: 'About SkillNest' },
                 { href: '/contact', label: 'Contact Lagos Desk' },
               ].map((item, idx) => (
                 <motion.div

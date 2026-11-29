@@ -115,7 +115,7 @@ export async function getCurrentSessionUser(): Promise<SessionUser | null> {
               (profile?.full_name as string) ||
               meta.full_name ||
               user.email?.split('@')[0] ||
-              'SkillNext Member',
+              'SkillNest Member',
             role: ((profile?.role as UserRole) || (meta.role as UserRole) || 'client'),
             location: (profile?.location as string) || meta.location || 'Lagos',
           };
@@ -215,8 +215,8 @@ export function verifyAdminConsoleToken(req: NextRequest): SessionUser | null {
     }
     return {
       id: 'user-admin-1',
-      email: 'admin@skillnext.ng',
-      fullName: 'SkillNext Admin',
+      email: 'admin@skillnest.ng',
+      fullName: 'SkillNest Admin',
       role: 'admin',
       location: 'Victoria Island, Lagos',
     };

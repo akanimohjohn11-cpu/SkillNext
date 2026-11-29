@@ -12,7 +12,7 @@ export function Footer() {
               <span className="w-8 h-8 rounded-lg overflow-hidden ring-1 ring-[#D4A017]/50 transition-transform duration-200 group-hover:scale-105">
                 <Image
                   src={GENERATED_IMAGES.logo}
-                  alt="SkillNext emblem"
+                  alt="SkillNest emblem"
                   width={32}
                   height={32}
                   referrerPolicy="no-referrer"
@@ -21,7 +21,7 @@ export function Footer() {
               </span>
               <span className="font-display text-xl tracking-[-0.03em] flex items-baseline">
                 <span className="font-bold text-white">Skill</span>
-                <span className="font-semibold text-[#14B8A6] ml-[1px]">Next</span>
+                <span className="font-semibold text-[#14B8A6] ml-[1px]">Nest</span>
               </span>
             </Link>
             <p className="text-sm text-slate-400 leading-relaxed max-w-xs">
@@ -69,7 +69,7 @@ export function Footer() {
             <ul className="space-y-2.5 text-sm">
               <li>
                 <Link href="/how-it-works" className="hover:text-white transition-colors">
-                  How SkillNext Works
+                  How SkillNest Works
                 </Link>
               </li>
               <li>
@@ -128,7 +128,7 @@ export function Footer() {
         </div>
 
         <div className="pt-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-400">
-          <p>© {new Date().getFullYear()} SkillNext Nigeria Limited. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} SkillNest Nigeria Limited. All rights reserved.</p>
           <p>Built for verified craftsmanship in Lagos, Abuja & Port Harcourt.</p>
         </div>
       </div>

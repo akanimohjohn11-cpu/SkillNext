@@ -68,7 +68,7 @@ export function DashboardShell({
                       : 'Client Workspace')}
               </p>
               <p className="text-base font-bold text-[#0F172A] mt-0.5 truncate">
-                {displayName || user?.fullName || 'SkillNext Member'}
+                {displayName || user?.fullName || 'SkillNest Member'}
               </p>
               <p className="text-xs text-slate-500 truncate">
                 {displaySubtitle ?? user?.email}

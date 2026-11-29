@@ -64,3 +64,40 @@
     0 20px 45px -16px rgba(15, 118, 110, 0.22),
     0 8px 20px -10px rgba(212, 160, 23, 0.16);
 }
+
+@keyframes marquee-rtl {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: marquee-rtl 46s linear infinite;
+}
+
+.marquee-track-slow {
+  animation-duration: 58s;
+}
+
+.marquee-track-fast {
+  animation-duration: 38s;
+}
+
+.marquee-group:hover .marquee-track,
+.marquee-group:focus-within .marquee-track,
+.marquee-group[data-paused="true"] .marquee-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track {
+    animation: none;
+    width: auto;
+  }
+}

@@ -10,7 +10,7 @@ import {
 export const SEED_USERS: UserProfile[] = [
   {
     id: 'user-client-1',
-    email: 'tunde.balogun@skillnext.ng',
+    email: 'tunde.balogun@skillnest.ng',
     fullName: 'Tunde Balogun',
     phone: '+234 803 412 8890',
     role: 'client',
@@ -20,7 +20,7 @@ export const SEED_USERS: UserProfile[] = [
   },
   {
     id: 'user-provider-1',
-    email: 'amara.okafor@skillnext.ng',
+    email: 'amara.okafor@skillnest.ng',
     fullName: 'Amara Okafor',
     phone: '+234 809 554 2109',
     role: 'provider',
@@ -31,7 +31,7 @@ export const SEED_USERS: UserProfile[] = [
   },
   {
     id: 'user-provider-2',
-    email: 'chidi.nwosu@skillnext.ng',
+    email: 'chidi.nwosu@skillnest.ng',
     fullName: 'Chidi Nwosu',
     phone: '+234 812 309 4418',
     role: 'provider',
@@ -42,7 +42,7 @@ export const SEED_USERS: UserProfile[] = [
   },
   {
     id: 'user-provider-3',
-    email: 'zainab.adebayo@skillnext.ng',
+    email: 'zainab.adebayo@skillnest.ng',
     fullName: 'Zainab Adebayo',
     phone: '+234 805 782 1923',
     role: 'provider',
@@ -53,7 +53,7 @@ export const SEED_USERS: UserProfile[] = [
   },
   {
     id: 'user-admin-1',
-    email: 'admin@skillnext.ng',
+    email: 'admin@skillnest.ng',
     fullName: 'Akanimoh John',
     phone: '+234 802 000 1001',
     role: 'admin',

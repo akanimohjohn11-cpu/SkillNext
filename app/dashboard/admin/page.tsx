@@ -141,7 +141,7 @@ export default function AdminDashboardPage() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'X-Requested-With': 'SkillNextClient',
+          'X-Requested-With': 'SkillNestClient',
         },
         body: JSON.stringify({ action, passcode: passcodeInput }),
       });
@@ -168,7 +168,7 @@ export default function AdminDashboardPage() {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
-        'X-Requested-With': 'SkillNextClient',
+        'X-Requested-With': 'SkillNestClient',
         Authorization: `Bearer ${adminToken}`,
       },
       body: JSON.stringify(payload),
@@ -212,14 +212,14 @@ export default function AdminDashboardPage() {
         <div className="max-w-md w-full mx-auto bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-6 shadow-sm">
           <div className="space-y-1.5">
             <p className="text-xs font-semibold text-[#0F766E]">
-              SkillNext Administration
+              SkillNest Administration
             </p>
             <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">
               {needsSetup ? 'Set Admin Password' : 'Admin Console'}
             </h1>
             <p className="text-sm text-slate-600 leading-relaxed">
               {needsSetup
-                ? 'First-run setup: enter your admin password to activate the SkillNext Admin Console.'
+                ? 'First-run setup: enter your admin password to activate the SkillNest Admin Console.'
                 : 'Enter your admin password to access the dashboard.'}
             </p>
           </div>
@@ -275,7 +275,7 @@ export default function AdminDashboardPage() {
       title="Admin Operations Console"
       subtitle="Manage provider verification approvals, marketplace users, Nigerian categories, and review moderation."
       workspaceLabel="Platform Administration"
-      displayName="SkillNext Admin"
+      displayName="SkillNest Admin"
       displaySubtitle="Password-verified session"
       signOutLabel="Lock Admin Console"
       onSignOutOverride={() => {

@@ -15,7 +15,7 @@ import {
   ShieldCheck,
   Star,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Category, ProviderProfile } from '@/types';
 import {
   CATEGORY_IMAGES,
@@ -406,8 +406,63 @@ export function HomeShowcase({
   const [heroPaused, setHeroPaused] = useState(false);
   const [categoriesPaused, setCategoriesPaused] = useState(false);
   const [featuredPaused, setFeaturedPaused] = useState(false);
+  const [featuredHovered, setFeaturedHovered] = useState(false);
   const [galleryPaused, setGalleryPaused] = useState(false);
   const [testimonialIndex, setTestimonialIndex] = useState(0);
+  const featuredRailRef = useRef<HTMLDivElement>(null);
+
+  const uniqueFeaturedProviders = useMemo(() => {
+    const seenIds = new Set<string>();
+    const seenNames = new Set<string>();
+    const list: ProviderProfile[] = [];
+    for (const p of featuredProviders) {
+      const idKey = p.id.trim();
+      const nameKey = p.fullName.trim().toLowerCase().replace(/\s+/g, ' ');
+      if (idKey && seenIds.has(idKey)) continue;
+      if (nameKey && seenNames.has(nameKey)) continue;
+      if (idKey) seenIds.add(idKey);
+      if (nameKey) seenNames.add(nameKey);
+      list.push(p);
+    }
+    return list;
+  }, [featuredProviders]);
+
+  const scrollFeaturedBy = useCallback((direction: 'prev' | 'next') => {
+    const rail = featuredRailRef.current;
+    if (!rail) return;
+    const step = 384;
+    if (direction === 'next') {
+      const atEnd = rail.scrollLeft + rail.clientWidth >= rail.scrollWidth - 16;
+      if (atEnd) {
+        rail.scrollTo({ left: 0, behavior: 'smooth' });
+      } else {
+        rail.scrollBy({ left: step, behavior: 'smooth' });
+      }
+    } else {
+      const atStart = rail.scrollLeft <= 16;
+      if (atStart) {
+        rail.scrollTo({ left: rail.scrollWidth, behavior: 'smooth' });
+      } else {
+        rail.scrollBy({ left: -step, behavior: 'smooth' });
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (featuredPaused || featuredHovered || uniqueFeaturedProviders.length <= 1) return;
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+
+    const timer = setInterval(() => {
+      scrollFeaturedBy('next');
+    }, 4200);
+
+    return () => clearInterval(timer);
+  }, [featuredPaused, featuredHovered, uniqueFeaturedProviders.length, scrollFeaturedBy]);
 
   useEffect(() => {
     if (heroPaused) return;
@@ -896,7 +951,23 @@ export function HomeShowcase({
               Identity-verified specialists with high-resolution portfolios and audited client reviews.
             </p>
           </div>
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => scrollFeaturedBy('prev')}
+              aria-label="Previous featured professionals"
+              className="inline-flex items-center justify-center w-8 h-8 rounded-xl border border-white/20 bg-slate-950/72 backdrop-blur-md text-white hover:border-[#14B8A6] hover:text-[#5EEAD4] transition-colors"
+            >
+              <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollFeaturedBy('next')}
+              aria-label="Next featured professionals"
+              className="inline-flex items-center justify-center w-8 h-8 rounded-xl border border-white/20 bg-slate-950/72 backdrop-blur-md text-white hover:border-[#14B8A6] hover:text-[#5EEAD4] transition-colors"
+            >
+              <ChevronRight className="w-4 h-4" aria-hidden="true" />
+            </button>
             <button
               type="button"
               onClick={() => setFeaturedPaused((p) => !p)}
@@ -917,7 +988,7 @@ export function HomeShowcase({
             </button>
             <Link
               href="/browse"
-              className="group text-sm font-semibold text-[#5EEAD4] hover:text-white inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="group text-sm font-semibold text-[#5EEAD4] hover:text-white inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ml-1"
             >
               Browse all pros
               <ArrowRight
@@ -929,27 +1000,33 @@ export function HomeShowcase({
         </div>
 
         <div
-          className="relative z-10 marquee-group overflow-hidden py-2"
-          data-paused={featuredPaused ? 'true' : 'false'}
+          className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
+          onMouseEnter={() => setFeaturedHovered(true)}
+          onMouseLeave={() => setFeaturedHovered(false)}
+          onFocusCapture={() => setFeaturedHovered(true)}
+          onBlurCapture={() => setFeaturedHovered(false)}
         >
-          <div className="marquee-track marquee-track-slow">
-            {[0, 1].map((dupIndex) => (
-              <div
-                key={`feat-set-${dupIndex}`}
-                aria-hidden={dupIndex === 1}
-                className="flex shrink-0 gap-6 pr-6"
-              >
-                {featuredProviders.map((provider) => (
-                  <div
-                    key={`${dupIndex}-${provider.id}`}
-                    className="w-[315px] sm:w-[365px] shrink-0"
-                  >
-                    <ProviderCard provider={provider} variant="dark" />
-                  </div>
-                ))}
-              </div>
-            ))}
-          </div>
+          {uniqueFeaturedProviders.length === 0 ? (
+            <div className="bg-slate-950/74 backdrop-blur-md border border-white/15 rounded-2xl p-8 text-center">
+              <p className="text-sm text-slate-200">
+                No featured professionals selected yet. Browse the full vetted SkillNest directory.
+              </p>
+            </div>
+          ) : (
+            <div
+              ref={featuredRailRef}
+              className="flex gap-6 overflow-x-auto no-scrollbar scroll-smooth snap-x snap-mandatory py-2"
+            >
+              {uniqueFeaturedProviders.map((provider) => (
+                <div
+                  key={provider.id}
+                  className="w-[315px] sm:w-[360px] shrink-0 snap-start"
+                >
+                  <ProviderCard provider={provider} variant="dark" />
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 

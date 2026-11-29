@@ -1,5 +1,5 @@
 import { HomeShowcase } from '@/components/HomeShowcase';
-import { fetchCategories, fetchProviders } from '@/lib/marketplace-data';
+import { dedupeProviders, fetchCategories, fetchProviders } from '@/lib/marketplace-data';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,13 +8,14 @@ export default async function HomePage() {
     fetchCategories(),
     fetchProviders(),
   ]);
-  const featuredProviders = allProviders.filter((p) => p.isFeatured);
+  const uniqueProviders = dedupeProviders(allProviders, { uniqueByName: true });
+  const featuredProviders = uniqueProviders.filter((p) => p.isFeatured);
 
   return (
     <HomeShowcase
       categories={categories}
       featuredProviders={
-        featuredProviders.length > 0 ? featuredProviders : allProviders
+        featuredProviders.length > 0 ? featuredProviders : uniqueProviders
       }
     />
   );

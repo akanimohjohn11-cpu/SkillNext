@@ -16,6 +16,7 @@ export interface UserProfile {
   location: string;
   createdAt: string;
   isActive: boolean;
+  emailConfirmed?: boolean;
 }
 
 export interface Category {

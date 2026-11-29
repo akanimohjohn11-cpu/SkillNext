@@ -259,18 +259,50 @@ const PROVIDER_SELECT = `
   reviews ( id, provider_id, client_id, rating, project_title, comment, is_hidden, created_at, profiles:client_id ( full_name, location ) )
 `;
 
+export function dedupeProviders(
+  providers: ProviderProfile[],
+  options: { uniqueByName?: boolean } = {}
+): ProviderProfile[] {
+  const seenIds = new Set<string>();
+  const seenUserIds = new Set<string>();
+  const seenIdentityKeys = new Set<string>();
+  const seenFullNames = new Set<string>();
+  const result: ProviderProfile[] = [];
+
+  for (const p of providers) {
+    const idKey = p.id.trim();
+    const userKey = p.userId.trim();
+    const nameKey = p.fullName.trim().toLowerCase().replace(/\s+/g, ' ');
+    const bizKey = p.businessName.trim().toLowerCase().replace(/\s+/g, ' ');
+    const identityKey = `${nameKey}::${bizKey}`;
+
+    if (idKey && seenIds.has(idKey)) continue;
+    if (userKey && seenUserIds.has(userKey)) continue;
+    if (nameKey && bizKey && seenIdentityKeys.has(identityKey)) continue;
+    if (options.uniqueByName && nameKey && seenFullNames.has(nameKey)) continue;
+
+    if (idKey) seenIds.add(idKey);
+    if (userKey) seenUserIds.add(userKey);
+    if (nameKey && bizKey) seenIdentityKeys.add(identityKey);
+    if (nameKey) seenFullNames.add(nameKey);
+    result.push(p);
+  }
+
+  return result;
+}
+
 export async function fetchProviders(
   filters: ProviderQueryFilters = {}
 ): Promise<ProviderProfile[]> {
   const store = getStore();
   if (!isSupabaseServerConfigured()) {
-    return filterAndSortProviders(store.providers, filters);
+    return filterAndSortProviders(dedupeProviders(store.providers), filters);
   }
 
   try {
     const supabase = await createServerSupabaseClient();
     if (!supabase) {
-      return filterAndSortProviders(store.providers, filters);
+      return filterAndSortProviders(dedupeProviders(store.providers), filters);
     }
 
     const { data, error } = await supabase
@@ -280,13 +312,13 @@ export async function fetchProviders(
       .order('rating_avg', { ascending: false });
 
     if (error || !data || data.length === 0) {
-      return filterAndSortProviders(store.providers, filters);
+      return filterAndSortProviders(dedupeProviders(store.providers), filters);
     }
 
-    const mapped = data.map((row) => mapProviderRow(row as SupabaseRow));
+    const mapped = dedupeProviders(data.map((row) => mapProviderRow(row as SupabaseRow)));
     return filterAndSortProviders(mapped, filters);
   } catch {
-    return filterAndSortProviders(store.providers, filters);
+    return filterAndSortProviders(dedupeProviders(store.providers), filters);
   }
 }
 

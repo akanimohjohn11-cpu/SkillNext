@@ -1,13 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import { getCurrentSessionUser, isSameOriginMutation } from '@/lib/auth-session';
 import {
-  ensureSupabaseProviderProfile,
+  ensureSupabaseProviderProfileWithError,
   fetchProviderById,
 } from '@/lib/marketplace-data';
 import { calculateProfileCompleteness, generateId, getStore } from '@/lib/marketplace-store';
 import { isUuid } from '@/lib/supabase/config';
 import { createServerSupabaseClient, isSupabaseServerConfigured } from '@/lib/supabase/server';
 import { providerUpdateSchema } from '@/lib/validators';
+
+const activateStudioSchema = z.object({
+  businessName: z.string().trim().min(2, 'Studio or business name is required').max(120),
+  categorySlug: z.string().trim().min(1, 'Select a primary category').max(60),
+  headline: z.string().trim().min(4, 'Enter a short professional headline').max(140),
+  location: z.string().trim().min(2, 'Select your primary location').max(100),
+});
 
 export async function GET(
   _req: NextRequest,
@@ -20,11 +28,25 @@ export async function GET(
   if (!provider && isSupabaseServerConfigured() && isUuid(id)) {
     const session = await getCurrentSessionUser();
     if (session && session.id === id && session.role === 'provider') {
-      provider = await ensureSupabaseProviderProfile({
+      const result = await ensureSupabaseProviderProfileWithError({
         userId: session.id,
+        email: session.email,
         fullName: session.fullName,
         location: session.location,
       });
+      if (result.provider) {
+        provider = result.provider;
+      } else if (result.permissionDenied) {
+        return NextResponse.json(
+          {
+            error:
+              result.error ||
+              'Permission denied on Supabase database tables (42501). Run the GRANT statements in supabase/schema.sql.',
+            permissionDenied: true,
+          },
+          { status: 403 }
+        );
+      }
     }
   }
 
@@ -37,6 +59,81 @@ export async function GET(
     provider: { ...provider, reviews: visibleReviews },
     completeness: calculateProfileCompleteness(provider),
   });
+}
+
+export async function POST(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  if (!isSameOriginMutation(req)) {
+    return NextResponse.json({ error: 'Invalid origin' }, { status: 403 });
+  }
+  const session = await getCurrentSessionUser();
+  if (!session) {
+    return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+  }
+
+  const { id } = await context.params;
+  if (session.id !== id && session.role !== 'admin') {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
+
+  const body = await req.json().catch(() => null);
+  const parsed = activateStudioSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || 'Invalid studio details' },
+      { status: 400 }
+    );
+  }
+
+  if (isSupabaseServerConfigured() && isUuid(id)) {
+    const supabase = await createServerSupabaseClient();
+    if (!supabase) {
+      return NextResponse.json({ error: 'Supabase client unavailable' }, { status: 503 });
+    }
+
+    await supabase.auth.updateUser({
+      data: {
+        role: 'provider',
+        location: parsed.data.location,
+        business_name: parsed.data.businessName,
+        category_slug: parsed.data.categorySlug,
+        headline: parsed.data.headline,
+      },
+    });
+
+    const result = await ensureSupabaseProviderProfileWithError({
+      userId: id,
+      email: session.email,
+      fullName: session.fullName,
+      location: parsed.data.location,
+      businessName: parsed.data.businessName,
+      categorySlug: parsed.data.categorySlug,
+      headline: parsed.data.headline,
+      supabaseClient: supabase,
+    });
+
+    if (!result.provider) {
+      return NextResponse.json(
+        {
+          error: result.error || 'Could not create provider profile in Supabase.',
+          permissionDenied: Boolean(result.permissionDenied),
+        },
+        { status: result.permissionDenied ? 403 : 400 }
+      );
+    }
+
+    return NextResponse.json(
+      {
+        provider: result.provider,
+        completeness: calculateProfileCompleteness(result.provider),
+      },
+      { status: 201 }
+    );
+  }
+
+  return NextResponse.json({ error: 'Provider activation unavailable in preview mode' }, { status: 400 });
 }
 
 export async function PATCH(

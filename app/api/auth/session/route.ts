@@ -12,7 +12,7 @@ import {
 } from '@/lib/auth-session';
 import { GENERATED_IMAGES } from '@/lib/constants';
 import { generateId, getStore } from '@/lib/marketplace-store';
-import { ensureSupabaseProviderProfile } from '@/lib/marketplace-data';
+import { ensureSupabaseProviderProfileWithError } from '@/lib/marketplace-data';
 import {
   createServerSupabaseClient,
   createServiceRoleSupabaseClient,
@@ -79,7 +79,12 @@ async function syncAuthenticatedUserProfile(
   supabase: NonNullable<Awaited<ReturnType<typeof createServerSupabaseClient>>>,
   authUser: { id: string; email?: string | null; user_metadata?: Record<string, unknown> },
   providerUpgrade?: ProviderUpgradeInput
-): Promise<{ user: SessionUser; suspended: boolean }> {
+): Promise<{
+  user: SessionUser;
+  suspended: boolean;
+  permissionDenied?: boolean;
+  providerError?: string;
+}> {
   const meta = (authUser.user_metadata ?? {}) as Record<string, string | undefined>;
   const { data: profile } = await supabase
     .from('profiles')
@@ -119,40 +124,74 @@ async function syncAuthenticatedUserProfile(
     'Victoria Island, Lagos';
   const email = (authUser.email ?? '').trim().toLowerCase();
 
-  if (!profile && email) {
-    await supabase.from('profiles').upsert({
-      id: authUser.id,
-      email,
-      full_name: fullName,
-      phone: providerUpgrade?.phone?.trim() || meta.phone || '',
-      role,
-      location,
-    });
-  } else if (providerUpgrade && profile && profile.role === 'client') {
-    await supabase
-      .from('profiles')
-      .update({
-        role: 'provider',
-        full_name: fullName,
-        location,
-        ...(providerUpgrade.phone?.trim() ? { phone: providerUpgrade.phone.trim() } : {}),
-      })
-      .eq('id', authUser.id);
+  if (providerUpgrade) {
+    try {
+      await supabase.auth.updateUser({
+        data: {
+          role: 'provider',
+          full_name: fullName,
+          location,
+          ...(providerUpgrade.phone?.trim() ? { phone: providerUpgrade.phone.trim() } : {}),
+          ...(providerUpgrade.businessName ? { business_name: providerUpgrade.businessName } : {}),
+          ...(providerUpgrade.categorySlug ? { category_slug: providerUpgrade.categorySlug } : {}),
+          ...(providerUpgrade.headline ? { headline: providerUpgrade.headline } : {}),
+        },
+      });
+    } catch {
+      // Non-fatal if metadata update fails while profile table update succeeds
+    }
   }
 
+  try {
+    if (!profile && email) {
+      await supabase.from('profiles').upsert({
+        id: authUser.id,
+        email,
+        full_name: fullName,
+        phone: providerUpgrade?.phone?.trim() || meta.phone || '',
+        role,
+        location,
+      });
+    } else if (providerUpgrade && profile && profile.role === 'client') {
+      await supabase
+        .from('profiles')
+        .update({
+          role: 'provider',
+          full_name: fullName,
+          location,
+          ...(providerUpgrade.phone?.trim() ? { phone: providerUpgrade.phone.trim() } : {}),
+        })
+        .eq('id', authUser.id);
+    }
+  } catch {
+    // Profile table sync errors are handled gracefully below
+  }
+
+  let permissionDenied = false;
+  let providerError: string | undefined;
+
   if (role === 'provider') {
-    await ensureSupabaseProviderProfile({
+    const result = await ensureSupabaseProviderProfileWithError({
       userId: authUser.id,
+      email,
+      phone: providerUpgrade?.phone?.trim() || meta.phone,
       fullName,
       location,
       businessName: providerUpgrade?.businessName || meta.business_name,
       categorySlug: providerUpgrade?.categorySlug || meta.category_slug,
       headline: providerUpgrade?.headline || meta.headline,
+      supabaseClient: supabase,
     });
+    if (!result.provider) {
+      permissionDenied = Boolean(result.permissionDenied);
+      providerError = result.error;
+    }
   }
 
   return {
     suspended: false,
+    permissionDenied,
+    providerError,
     user: {
       id: authUser.id,
       email,
@@ -246,9 +285,10 @@ export async function POST(req: NextRequest) {
 
   // Supabase Auth path when configured
   if (isSupabaseServerConfigured() && data.action !== 'preview_role') {
-    const supabase = await createServerSupabaseClient();
-    const signupClient = createSignupSupabaseClient();
-    if (supabase) {
+    try {
+      const supabase = await createServerSupabaseClient();
+      const signupClient = createSignupSupabaseClient();
+      if (supabase) {
       if (data.action === 'login') {
         const { data: authData, error } = await supabase.auth.signInWithPassword({
           email: data.email.trim().toLowerCase(),
@@ -560,6 +600,16 @@ export async function POST(req: NextRequest) {
         }
         return NextResponse.json({ ok: true, confirmUrlOrigin: origin });
       }
+    }
+    } catch (err) {
+      const msg =
+        err instanceof Error && err.message
+          ? err.message
+          : 'Authentication service connection failed. Please try again.';
+      return NextResponse.json(
+        { error: `Unable to reach authentication service (${msg}). Please try again.` },
+        { status: 502 }
+      );
     }
   }
 

@@ -1,7 +1,11 @@
 import { GENERATED_IMAGES, SEED_CATEGORIES } from '@/lib/constants';
 import { getStore } from '@/lib/marketplace-store';
 import { isUuid } from '@/lib/supabase/config';
-import { createServerSupabaseClient, isSupabaseServerConfigured } from '@/lib/supabase/server';
+import {
+  createServerSupabaseClient,
+  createServiceRoleSupabaseClient,
+  isSupabaseServerConfigured,
+} from '@/lib/supabase/server';
 import {
   Category,
   Inquiry,
@@ -286,7 +290,12 @@ export async function fetchProviders(
   }
 }
 
-export async function fetchProviderById(id: string): Promise<ProviderProfile | null> {
+type SupabaseClientLike = NonNullable<Awaited<ReturnType<typeof createServerSupabaseClient>>>;
+
+export async function fetchProviderById(
+  id: string,
+  clientOverride?: SupabaseClientLike | null
+): Promise<ProviderProfile | null> {
   const store = getStore();
   const demoMatch =
     store.providers.find((p) => p.id === id) ||
@@ -298,7 +307,7 @@ export async function fetchProviderById(id: string): Promise<ProviderProfile | n
   }
 
   try {
-    const supabase = await createServerSupabaseClient();
+    const supabase = clientOverride || (await createServerSupabaseClient());
     if (!supabase) return demoMatch;
 
     const { data: byId } = await supabase
@@ -352,59 +361,150 @@ export async function fetchSavedProviderIds(userId?: string): Promise<string[]> 
   }
 }
 
-export async function ensureSupabaseProviderProfile(params: {
+export interface EnsureProviderResult {
+  provider: ProviderProfile | null;
+  error?: string;
+  permissionDenied?: boolean;
+}
+
+function isPermissionDeniedError(err?: { code?: string; message?: string } | null): boolean {
+  if (!err) return false;
+  return (
+    err.code === '42501' ||
+    Boolean(err.message?.toLowerCase().includes('permission denied'))
+  );
+}
+
+export async function ensureSupabaseProviderProfileWithError(params: {
   userId: string;
+  email?: string;
+  phone?: string;
   fullName: string;
   location: string;
   businessName?: string;
   categorySlug?: string;
   headline?: string;
-}): Promise<ProviderProfile | null> {
-  if (!isSupabaseServerConfigured() || !isUuid(params.userId)) return null;
-  const supabase = await createServerSupabaseClient();
-  if (!supabase) return null;
+  supabaseClient?: SupabaseClientLike | null;
+}): Promise<EnsureProviderResult> {
+  if (!isSupabaseServerConfigured() || !isUuid(params.userId)) {
+    return { provider: null, error: 'Supabase is not configured.' };
+  }
 
-  const { data: existing } = await supabase
+  const serviceRole = createServiceRoleSupabaseClient();
+  const supabase =
+    (serviceRole as unknown as SupabaseClientLike | null) ||
+    params.supabaseClient ||
+    (await createServerSupabaseClient());
+
+  if (!supabase) {
+    return { provider: null, error: 'Supabase client unavailable.' };
+  }
+
+  try {
+    const { data: existing, error: existingErr } = await supabase
     .from('provider_profiles')
     .select(PROVIDER_SELECT)
     .eq('user_id', params.userId)
     .maybeSingle();
 
   if (existing) {
-    return mapProviderRow(existing as SupabaseRow);
+    return { provider: mapProviderRow(existing as SupabaseRow) };
+  }
+  if (isPermissionDeniedError(existingErr)) {
+    return {
+      provider: null,
+      permissionDenied: true,
+      error: existingErr?.message || 'Permission denied on provider_profiles.',
+    };
+  }
+
+  // Ensure parent profiles row exists and has role = 'provider' before inserting provider_profiles
+  const { data: existingProfile, error: profSelectErr } = await supabase
+    .from('profiles')
+    .select('id, role')
+    .eq('id', params.userId)
+    .maybeSingle();
+
+  if (isPermissionDeniedError(profSelectErr)) {
+    return {
+      provider: null,
+      permissionDenied: true,
+      error: profSelectErr?.message || 'Permission denied on profiles.',
+    };
+  }
+
+  if (!existingProfile && params.email) {
+    const { error: profInsertErr } = await supabase.from('profiles').upsert({
+      id: params.userId,
+      email: params.email.trim().toLowerCase(),
+      full_name: params.fullName.trim() || 'SkillNest Pro',
+      phone: params.phone?.trim() || '',
+      role: 'provider',
+      location: params.location || 'Victoria Island, Lagos',
+    });
+    if (isPermissionDeniedError(profInsertErr)) {
+      return {
+        provider: null,
+        permissionDenied: true,
+        error: profInsertErr?.message || 'Permission denied inserting profiles.',
+      };
+    }
+  } else if (existingProfile && existingProfile.role === 'client') {
+    const { error: profUpdateErr } = await supabase
+      .from('profiles')
+      .update({ role: 'provider' })
+      .eq('id', params.userId);
+    if (isPermissionDeniedError(profUpdateErr)) {
+      return {
+        provider: null,
+        permissionDenied: true,
+        error: profUpdateErr?.message || 'Permission denied updating profiles.',
+      };
+    }
   }
 
   const slug = params.categorySlug || 'home-services';
+  const seedCategory = SEED_CATEGORIES.find((c) => c.slug === slug) || SEED_CATEGORIES[0];
   const { data: cat } = await supabase
     .from('categories')
     .select('id, name, slug')
     .eq('slug', slug)
     .maybeSingle();
 
-  const categoryName = cat?.name ? String(cat.name) : 'Home Services';
+  const categoryName = cat?.name ? String(cat.name) : seedCategory.name;
+  const businessName = params.businessName?.trim() || `${params.fullName} Studio`;
+  const headline =
+    params.headline?.trim() || `Verified ${categoryName} Specialist in ${params.location}`;
+  const bio = `Independent ${categoryName.toLowerCase()} professional serving clients across ${params.location}. Reach out with your project brief for a clear scope and Naira estimate.`;
+  const location = params.location || 'Victoria Island, Lagos';
+
   const { data: created, error } = await supabase
     .from('provider_profiles')
     .insert({
       user_id: params.userId,
-      business_name: params.businessName?.trim() || `${params.fullName} Studio`,
-      headline:
-        params.headline?.trim() ||
-        `Verified ${categoryName} Specialist in ${params.location}`,
-      bio: `Independent ${categoryName.toLowerCase()} professional serving clients across ${params.location}. Reach out with your project brief for a clear scope and Naira estimate.`,
+      business_name: businessName,
+      headline,
+      bio,
       category_id: cat?.id ?? null,
       skills: [categoryName, 'Consultation', 'Project Delivery'],
-      location: params.location || 'Victoria Island, Lagos',
-      service_areas: [params.location || 'Victoria Island, Lagos'],
+      location,
+      service_areas: [location],
       avatar_url: GENERATED_IMAGES.techPortrait,
       starting_price_ngn: 50000,
       years_experience: 3,
       response_time: 'Within 3 hours',
       rating_avg: 5.0,
     })
-    .select('id')
+    .select('id, created_at')
     .single();
 
-  if (error || !created) return null;
+  if (error || !created) {
+    return {
+      provider: null,
+      permissionDenied: isPermissionDeniedError(error),
+      error: error?.message || 'Unable to create provider profile in Supabase.',
+    };
+  }
 
   await supabase.from('services').insert({
     provider_id: created.id,
@@ -415,7 +515,72 @@ export async function ensureSupabaseProviderProfile(params: {
     delivery_estimate: '48 hours',
   });
 
-  return fetchProviderById(String(created.id));
+  const fetched = await fetchProviderById(String(created.id), supabase);
+  if (fetched) {
+    return { provider: fetched };
+  }
+
+  return {
+    provider: {
+      id: String(created.id),
+      userId: params.userId,
+      fullName: params.fullName,
+      headline,
+      businessName,
+      bio,
+      categorySlug: slug,
+      categoryName,
+      skills: [categoryName, 'Consultation', 'Project Delivery'],
+      location,
+      serviceAreas: [location],
+      avatarUrl: GENERATED_IMAGES.techPortrait,
+      startingPriceNgn: 50000,
+      yearsExperience: 3,
+      responseTime: 'Within 3 hours',
+      completedJobs: 0,
+      ratingAvg: 5.0,
+      reviewCount: 0,
+      verificationStatus: 'unverified',
+      cacRegistered: false,
+      ninVerified: false,
+      isFeatured: false,
+      services: [
+        {
+          id: 'default-consultation',
+          providerId: String(created.id),
+          title: `${categoryName} Discovery Consultation`,
+          description: 'Initial site or project assessment and written Naira quotation.',
+          priceNgn: 50000,
+          priceUnit: 'fixed',
+          deliveryEstimate: '48 hours',
+        },
+      ],
+      portfolio: [],
+      reviews: [],
+      createdAt: String(created.created_at || new Date().toISOString()),
+    },
+  };
+  } catch (err) {
+    return {
+      provider: null,
+      error: err instanceof Error ? err.message : 'Unable to sync provider profile.',
+    };
+  }
+}
+
+export async function ensureSupabaseProviderProfile(params: {
+  userId: string;
+  email?: string;
+  phone?: string;
+  fullName: string;
+  location: string;
+  businessName?: string;
+  categorySlug?: string;
+  headline?: string;
+  supabaseClient?: SupabaseClientLike | null;
+}): Promise<ProviderProfile | null> {
+  const result = await ensureSupabaseProviderProfileWithError(params);
+  return result.provider;
 }
 
 export function mapServiceRequestRow(row: SupabaseRow): ServiceRequest {

@@ -44,6 +44,53 @@ function SignupFormContent() {
     return userRole === 'provider' ? '/dashboard/provider' : '/dashboard/client';
   };
 
+  async function postAuthSession(payload: Record<string, unknown>) {
+    let lastError: Error | null = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await fetch('/api/auth/session', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'SkillNestClient',
+          },
+          body: JSON.stringify(payload),
+        });
+        const rawText = await res.text();
+        let data: Record<string, unknown> = {};
+        if (rawText) {
+          try {
+            data = JSON.parse(rawText) as Record<string, unknown>;
+          } catch {
+            if (res.status >= 500 && attempt === 0) {
+              await new Promise((r) => setTimeout(r, 1000));
+              continue;
+            }
+            return {
+              ok: false,
+              status: res.status,
+              data: {
+                error: `Server returned an unexpected response (${res.status}). Please try again in a moment.`,
+              } as Record<string, unknown>,
+            };
+          }
+        }
+        if (res.status >= 502 && attempt === 0) {
+          await new Promise((r) => setTimeout(r, 1000));
+          continue;
+        }
+        return { ok: res.ok, status: res.status, data };
+      } catch (err) {
+        lastError = err instanceof Error ? err : new Error('Request failed');
+        if (attempt === 0) {
+          await new Promise((r) => setTimeout(r, 1000));
+          continue;
+        }
+      }
+    }
+    throw lastError || new Error('Connection failed');
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -52,32 +99,24 @@ function SignupFormContent() {
     setSubmitting(true);
 
     try {
-      const res = await fetch('/api/auth/session', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Requested-With': 'SkillNestClient',
-        },
-        body: JSON.stringify({
-          action: 'signup',
-          fullName,
-          email,
-          phone,
-          password,
-          role,
-          location,
-          businessName: role === 'provider' ? businessName : undefined,
-          categorySlug: role === 'provider' ? categorySlug : undefined,
-          headline: role === 'provider' ? headline : undefined,
-          next: nextUrl && nextUrl.startsWith('/') && !nextUrl.startsWith('//') ? nextUrl : undefined,
-        }),
+      const { ok, data } = await postAuthSession({
+        action: 'signup',
+        fullName,
+        email,
+        phone,
+        password,
+        role,
+        location,
+        businessName: role === 'provider' ? businessName : undefined,
+        categorySlug: role === 'provider' ? categorySlug : undefined,
+        headline: role === 'provider' ? headline : undefined,
+        next: nextUrl && nextUrl.startsWith('/') && !nextUrl.startsWith('//') ? nextUrl : undefined,
       });
-      const data = await res.json();
       if (data.confirmUrlOrigin) {
         setConfirmOrigin(String(data.confirmUrlOrigin));
       }
-      if (!res.ok) {
-        setError(data.error || 'Could not create account');
+      if (!ok) {
+        setError(String(data.error || 'Could not create account'));
         if (data.emailDeliveryBlocked) {
           setEmailDeliveryBlocked(true);
         }
@@ -95,8 +134,9 @@ function SignupFormContent() {
         router.push(resolveDestination(role));
         router.refresh();
       }
-    } catch {
-      setError('Network error while creating your account.');
+    } catch (err) {
+      const detail = err instanceof Error && err.message ? ` (${err.message})` : '';
+      setError(`Could not reach the SkillNest server${detail}. Please try again.`);
     } finally {
       setSubmitting(false);
     }
@@ -107,29 +147,21 @@ function SignupFormContent() {
     setError('');
     setOtpSubmitting(true);
     try {
-      const res = await fetch('/api/auth/session', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Requested-With': 'SkillNestClient',
-        },
-        body: JSON.stringify({
-          action: 'verify_otp',
-          email,
-          token: otpCode,
-          next: nextUrl && nextUrl.startsWith('/') && !nextUrl.startsWith('//') ? nextUrl : undefined,
-        }),
+      const { ok, data } = await postAuthSession({
+        action: 'verify_otp',
+        email,
+        token: otpCode,
+        next: nextUrl && nextUrl.startsWith('/') && !nextUrl.startsWith('//') ? nextUrl : undefined,
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || 'Invalid or expired verification code');
+      if (!ok) {
+        setError(String(data.error || 'Invalid or expired verification code'));
       } else {
         await refreshSession();
         router.push(resolveDestination(role));
         router.refresh();
       }
     } catch {
-      setError('Network error while verifying your email code.');
+      setError('Connection error while verifying your email code. Please try again.');
     } finally {
       setOtpSubmitting(false);
     }
@@ -139,34 +171,28 @@ function SignupFormContent() {
     setError('');
     setCheckingSignIn(true);
     try {
-      const res = await fetch('/api/auth/session', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Requested-With': 'SkillNestClient',
-        },
-        body: JSON.stringify({
-          action: 'login',
-          email,
-          password,
-          upgradeToProvider:
-            role === 'provider'
-              ? {
-                  fullName,
-                  phone,
-                  location,
-                  businessName,
-                  categorySlug,
-                  headline,
-                }
-              : undefined,
-        }),
+      const { ok, data } = await postAuthSession({
+        action: 'login',
+        email,
+        password,
+        upgradeToProvider:
+          role === 'provider'
+            ? {
+                fullName,
+                phone,
+                location,
+                businessName,
+                categorySlug,
+                headline,
+              }
+            : undefined,
       });
-      const data = await res.json();
-      if (!res.ok) {
+      if (!ok) {
         setError(
-          data.error ||
-            'Could not sign in yet. Confirm the email link first or turn off "Confirm email" in Supabase Authentication settings.'
+          String(
+            data.error ||
+              'Could not sign in yet. Confirm the email link first or turn off "Confirm email" in Supabase Authentication settings.'
+          )
         );
       } else {
         await refreshSession();
@@ -174,7 +200,7 @@ function SignupFormContent() {
         router.refresh();
       }
     } catch {
-      setError('Network error while checking account status.');
+      setError('Connection error while checking account status. Please try again.');
     } finally {
       setCheckingSignIn(false);
     }
@@ -185,25 +211,17 @@ function SignupFormContent() {
     setNotice('');
     setEmailDeliveryBlocked(false);
     try {
-      const res = await fetch('/api/auth/session', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Requested-With': 'SkillNestClient',
-        },
-        body: JSON.stringify({
-          action: 'resend_confirmation',
-          email,
-          role,
-          next: nextUrl && nextUrl.startsWith('/') && !nextUrl.startsWith('//') ? nextUrl : undefined,
-        }),
+      const { ok, data } = await postAuthSession({
+        action: 'resend_confirmation',
+        email,
+        role,
+        next: nextUrl && nextUrl.startsWith('/') && !nextUrl.startsWith('//') ? nextUrl : undefined,
       });
-      const data = await res.json();
       if (data.confirmUrlOrigin) {
         setConfirmOrigin(String(data.confirmUrlOrigin));
       }
-      if (!res.ok) {
-        setError(data.error || 'Could not resend confirmation email.');
+      if (!ok) {
+        setError(String(data.error || 'Could not resend confirmation email.'));
         if (data.emailDeliveryBlocked) {
           setEmailDeliveryBlocked(true);
         }
@@ -211,7 +229,7 @@ function SignupFormContent() {
         setNotice(`Confirmation email resent to ${email}. Check both your Inbox and Spam/Promotions folder.`);
       }
     } catch {
-      setError('Network error while resending confirmation email.');
+      setError('Connection error while resending confirmation email. Please try again.');
     }
   };
 

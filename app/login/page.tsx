@@ -47,15 +47,25 @@ function LoginFormContent() {
         },
         body: JSON.stringify({ action: 'login', email, password }),
       });
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: { error?: string; user?: { role: UserRole } } = {};
+      if (rawText) {
+        try {
+          data = JSON.parse(rawText) as { error?: string; user?: { role: UserRole } };
+        } catch {
+          setError(`Unexpected server response (${res.status}). Please try again.`);
+          return;
+        }
+      }
       if (!res.ok) {
         setError(data.error || 'Unable to sign in');
-      } else {
+      } else if (data.user) {
         await refreshSession();
         navigateAfterAuth(data.user.role);
       }
-    } catch {
-      setError('Network error while signing in.');
+    } catch (err) {
+      const detail = err instanceof Error && err.message ? ` (${err.message})` : '';
+      setError(`Could not reach the SkillNest server${detail}. Please try again.`);
     } finally {
       setSubmitting(false);
     }

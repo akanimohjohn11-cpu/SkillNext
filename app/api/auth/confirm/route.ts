@@ -154,11 +154,14 @@ export async function POST(req: NextRequest) {
   if (role === 'provider') {
     await ensureSupabaseProviderProfile({
       userId: verifiedUser.id,
+      email,
+      phone: meta.phone,
       fullName,
       location,
       businessName: meta.business_name,
       categorySlug: meta.category_slug,
       headline: meta.headline,
+      supabaseClient: supabase,
     });
   }
 

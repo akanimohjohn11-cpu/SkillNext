@@ -30,10 +30,14 @@ interface CompletenessState {
 }
 
 export default function ProviderDashboardPage() {
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, refreshSession } = useAuth();
   const [activeTab, setActiveTab] = useState('inquiries');
 
   const [provider, setProvider] = useState<ProviderProfile | null>(null);
+  const [provError, setProvError] = useState('');
+  const [permissionDenied, setPermissionDenied] = useState(false);
+  const [activatingStudio, setActivatingStudio] = useState(false);
+  const [reloadTick, setReloadTick] = useState(0);
   const [completeness, setCompleteness] = useState<CompletenessState>({
     score: 0,
     checks: [],
@@ -94,6 +98,8 @@ export default function ProviderDashboardPage() {
           const p: ProviderProfile = d.provider;
           setProvider(p);
           setCompleteness(d.completeness);
+          setProvError('');
+          setPermissionDenied(false);
           setBusinessName(p.businessName);
           setHeadline(p.headline);
           setBio(p.bio);
@@ -101,6 +107,10 @@ export default function ProviderDashboardPage() {
           setCategorySlug(p.categorySlug);
           setSkillsText(p.skills.join(', '));
           setStartingPrice(String(p.startingPriceNgn));
+        } else {
+          const errData = await provRes.json().catch(() => ({}));
+          setProvError(errData.error || '');
+          setPermissionDenied(Boolean(errData.permissionDenied));
         }
         if (inqRes.ok) {
           const d = await inqRes.json();
@@ -121,7 +131,7 @@ export default function ProviderDashboardPage() {
     return () => {
       active = false;
     };
-  }, [authLoading, user]);
+  }, [authLoading, user, reloadTick]);
 
   const loading = Boolean(user) && !loaded;
 
@@ -308,9 +318,55 @@ export default function ProviderDashboardPage() {
     );
   }
 
+  const handleActivateProviderStudio = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    setActivatingStudio(true);
+    setProvError('');
+    setPermissionDenied(false);
+    try {
+      const res = await fetch(`/api/providers/${encodeURIComponent(user.id)}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'SkillNestClient',
+        },
+        body: JSON.stringify({
+          businessName: businessName.trim() || `${user.fullName} Studio`,
+          categorySlug,
+          headline: headline.trim() || `Verified Specialist in ${location}`,
+          location,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setProvError(data.error || 'Could not activate your provider studio.');
+        setPermissionDenied(Boolean(data.permissionDenied));
+      } else if (data.provider) {
+        const p: ProviderProfile = data.provider;
+        setProvider(p);
+        setCompleteness(data.completeness);
+        setBusinessName(p.businessName);
+        setHeadline(p.headline);
+        setBio(p.bio);
+        setLocation(p.location);
+        setCategorySlug(p.categorySlug);
+        setSkillsText(p.skills.join(', '));
+        setStartingPrice(String(p.startingPriceNgn));
+        await refreshSession();
+      }
+    } catch {
+      setProvError('Network error while activating your provider studio.');
+    } finally {
+      setActivatingStudio(false);
+    }
+  };
+
   if (!provider) {
+    const grantSql = `GRANT USAGE ON SCHEMA public TO anon, authenticated;\nGRANT SELECT ON ALL TABLES IN SCHEMA public TO anon;\nGRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated;\nGRANT INSERT ON public.contact_submissions TO anon;\nGRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated;`;
+
     return (
-      <div className="relative overflow-x-clip bg-[#0F172A] text-white min-h-[82vh] py-20 px-4 flex items-center justify-center">
+      <div className="relative overflow-x-clip bg-[#0F172A] text-white min-h-[82vh] py-16 px-4 flex items-center justify-center">
         <BackgroundSlideshow
           slides={SITE_SLIDESHOW_SETS.dashboard}
           intervalMs={5000}
@@ -318,20 +374,145 @@ export default function ProviderDashboardPage() {
           stickyViewport
           scrimClassName="bg-gradient-to-r from-slate-950/74 via-[#0F172A]/62 to-slate-950/68"
         />
-        <div className="relative z-10 max-w-xl w-full mx-auto bg-slate-950/76 backdrop-blur-md border border-white/15 rounded-2xl p-8 text-center space-y-4">
-          <h1 className="text-2xl font-bold text-white">
-            No Provider Profile Found
-          </h1>
-          <p className="text-sm text-slate-200">
-            Your current account is registered as a client. Create a provider studio account
-            to publish services and receive leads.
-          </p>
-          <Link
-            href="/signup?role=provider"
-            className="inline-block px-6 py-3 bg-[#0F766E] hover:bg-[#0D5E58] text-white text-sm font-semibold rounded-lg transition-colors"
-          >
-            Register Provider Studio
-          </Link>
+        <div className="relative z-10 max-w-xl w-full mx-auto bg-slate-950/76 backdrop-blur-md border border-white/15 rounded-2xl p-6 sm:p-8 space-y-5 shadow-2xl">
+          {permissionDenied ? (
+            <>
+              <div className="space-y-1.5">
+                <p className="text-xs font-semibold text-[#D4A017]">
+                  Supabase Permissions Required
+                </p>
+                <h1 className="text-2xl font-bold text-white">
+                  Enable Table Access in Supabase
+                </h1>
+                <p className="text-sm text-slate-200 leading-relaxed">
+                  Your account is signed in, but your Supabase database returned{' '}
+                  <span className="text-white font-semibold">permission denied (42501)</span>{' '}
+                  when saving your provider studio. Run these grants from{' '}
+                  <code className="text-[#5EEAD4]">supabase/schema.sql</code> in your Supabase
+                  SQL Editor, then click Retry below.
+                </p>
+              </div>
+              <pre className="p-3.5 bg-slate-900/90 border border-white/15 rounded-xl text-[11px] text-[#5EEAD4] overflow-x-auto leading-relaxed">
+                {grantSql}
+              </pre>
+              {provError && (
+                <p className="text-xs text-red-200 bg-red-500/20 border border-red-400/40 rounded-lg p-2.5">
+                  {provError}
+                </p>
+              )}
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoaded(false);
+                    setReloadTick((t) => t + 1);
+                  }}
+                  className="px-5 py-2.5 bg-[#0F766E] hover:bg-[#14B8A6] text-white text-sm font-semibold rounded-xl transition-colors"
+                >
+                  Retry Opening Studio
+                </button>
+                <Link
+                  href="/browse"
+                  className="px-5 py-2.5 bg-slate-900/80 hover:bg-slate-800 border border-white/20 text-white text-sm font-semibold rounded-xl transition-colors"
+                >
+                  Browse Marketplace
+                </Link>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="space-y-1.5">
+                <p className="text-xs font-semibold text-[#D4A017]">
+                  Provider Studio Setup
+                </p>
+                <h1 className="text-2xl font-bold text-white">
+                  Activate Your Provider Studio
+                </h1>
+                <p className="text-sm text-slate-200 leading-relaxed">
+                  {user.role === 'provider'
+                    ? 'Complete your studio details below to initialize your SkillNest provider profile.'
+                    : 'Your account is currently active as a client. Complete your studio details below to upgrade and publish services immediately.'}
+                </p>
+              </div>
+
+              <form onSubmit={handleActivateProviderStudio} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-medium text-slate-200 mb-1">
+                    Studio / Business Name
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={businessName}
+                    onChange={(e) => setBusinessName(e.target.value)}
+                    placeholder={`${user.fullName} Studio`}
+                    className="w-full h-11 px-3 bg-white/95 border border-white/25 rounded-xl text-sm text-[#0F172A] placeholder:text-slate-500"
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-200 mb-1">
+                      Primary Category
+                    </label>
+                    <select
+                      value={categorySlug}
+                      onChange={(e) => setCategorySlug(e.target.value)}
+                      className="w-full h-11 px-3 bg-white/95 border border-white/25 rounded-xl text-sm text-[#0F172A]"
+                    >
+                      {SEED_CATEGORIES.map((cat) => (
+                        <option key={cat.id} value={cat.slug}>
+                          {cat.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-200 mb-1">
+                      Primary Location
+                    </label>
+                    <select
+                      value={location}
+                      onChange={(e) => setLocation(e.target.value)}
+                      className="w-full h-11 px-3 bg-white/95 border border-white/25 rounded-xl text-sm text-[#0F172A]"
+                    >
+                      {LAGOS_LOCATIONS.filter((l) => l !== 'All Lagos & Nigeria').map((loc) => (
+                        <option key={loc} value={loc}>
+                          {loc}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-200 mb-1">
+                    Professional Headline
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={headline}
+                    onChange={(e) => setHeadline(e.target.value)}
+                    placeholder="e.g., Certified Hybrid Solar & Inverter Engineer"
+                    className="w-full h-11 px-3 bg-white/95 border border-white/25 rounded-xl text-sm text-[#0F172A] placeholder:text-slate-500"
+                  />
+                </div>
+
+                {provError && (
+                  <p className="text-xs font-medium text-red-200 bg-red-500/20 border border-red-400/40 rounded-xl p-2.5 leading-relaxed">
+                    {provError}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={activatingStudio}
+                  className="w-full py-3 bg-[#0F766E] hover:bg-[#14B8A6] text-white text-sm font-semibold rounded-xl transition-colors disabled:opacity-50"
+                >
+                  {activatingStudio ? 'Activating Provider Studio...' : 'Open My Provider Studio'}
+                </button>
+              </form>
+            </>
+          )}
         </div>
       </div>
     );

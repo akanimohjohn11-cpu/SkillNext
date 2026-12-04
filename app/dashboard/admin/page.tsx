@@ -41,6 +41,7 @@ interface AdminReviewRow extends Review {
 
 interface ProviderEditDraft {
   providerId: string;
+  fullName: string;
   businessName: string;
   headline: string;
   location: string;
@@ -71,6 +72,7 @@ export default function AdminDashboardPage() {
   const [contacts, setContacts] = useState<ContactSubmission[]>([]);
   const [inquiriesCount, setInquiriesCount] = useState(0);
   const [supabaseAdminWriteReady, setSupabaseAdminWriteReady] = useState(true);
+  const [supabaseWriteIssueReason, setSupabaseWriteIssueReason] = useState<string | null>(null);
 
   // Filters & drafts
   const [providerQuery, setProviderQuery] = useState('');
@@ -112,6 +114,9 @@ export default function AdminDashboardPage() {
     setInquiriesCount(typeof d.inquiriesCount === 'number' ? d.inquiriesCount : 0);
     setSupabaseAdminWriteReady(
       d.supabaseAdminWriteReady === undefined ? true : Boolean(d.supabaseAdminWriteReady)
+    );
+    setSupabaseWriteIssueReason(
+      typeof d.supabaseWriteIssueReason === 'string' ? d.supabaseWriteIssueReason : null
     );
   }, []);
 
@@ -279,8 +284,11 @@ export default function AdminDashboardPage() {
   };
 
   const startEditProvider = (provider: ProviderProfile) => {
+    setProviderFilter('all');
+    setProviderQuery('');
     setEditingProvider({
       providerId: provider.id,
+      fullName: provider.fullName,
       businessName: provider.businessName,
       headline: provider.headline,
       location: provider.location,
@@ -290,6 +298,11 @@ export default function AdminDashboardPage() {
       ninVerified: provider.ninVerified,
       isFeatured: provider.isFeatured,
     });
+    setTimeout(() => {
+      document
+        .getElementById(`provider-row-${provider.id}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 60);
   };
 
   const handleSaveProviderEdit = async (e: React.FormEvent) => {
@@ -300,8 +313,9 @@ export default function AdminDashboardPage() {
       {
         action: 'update_provider_details',
         providerId: editingProvider.providerId,
-        businessName: editingProvider.businessName,
-        headline: editingProvider.headline,
+        fullName: editingProvider.fullName.trim(),
+        businessName: editingProvider.businessName.trim(),
+        headline: editingProvider.headline.trim(),
         location: editingProvider.location,
         startingPriceNgn: Number.isFinite(price) && price >= 0 ? Math.round(price) : 50000,
         verificationStatus: editingProvider.verificationStatus,
@@ -309,7 +323,7 @@ export default function AdminDashboardPage() {
         ninVerified: editingProvider.ninVerified,
         isFeatured: editingProvider.isFeatured,
       },
-      `Updated "${editingProvider.businessName}".`,
+      `Updated "${editingProvider.fullName.trim()}" (${editingProvider.businessName.trim()}).`,
       `edit-${editingProvider.providerId}`
     );
     if (ok) {
@@ -545,8 +559,18 @@ export default function AdminDashboardPage() {
       {!supabaseAdminWriteReady && (
         <div className="p-3.5 bg-amber-950/65 border border-amber-400/40 text-xs text-amber-100 rounded-lg leading-relaxed">
           <strong className="font-semibold text-amber-200">Supabase Admin Write Access:</strong>{' '}
-          You are viewing live Supabase records without <code className="font-mono">SUPABASE_SERVICE_ROLE_KEY</code> in{' '}
-          <code className="font-mono">.env.local</code>. Add <code className="font-mono">SUPABASE_SERVICE_ROLE_KEY</code> (or sign in as a Supabase user with <code className="font-mono">role = &apos;admin&apos;</code>) so edits to featured providers and user approvals persist to Supabase.
+          {supabaseWriteIssueReason === 'service_role_table_grant' ? (
+            <>
+              <code className="font-mono">SUPABASE_SERVICE_ROLE_KEY</code> is loaded, but PostgreSQL returned{' '}
+              <code className="font-mono">permission denied</code> for <code className="font-mono">service_role</code>. Run{' '}
+              <code className="font-mono">GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;</code> in your Supabase SQL Editor (or sign in as a Supabase user with <code className="font-mono">role = &apos;admin&apos;</code>) so admin edits save to Supabase.
+            </>
+          ) : (
+            <>
+              You are viewing live Supabase records without <code className="font-mono">SUPABASE_SERVICE_ROLE_KEY</code> in{' '}
+              <code className="font-mono">.env.local</code>. Add <code className="font-mono">SUPABASE_SERVICE_ROLE_KEY</code> (or sign in as a Supabase user with <code className="font-mono">role = &apos;admin&apos;</code>) so edits to professionals and user approvals persist to Supabase.
+            </>
+          )}
         </div>
       )}
 
@@ -589,14 +613,14 @@ export default function AdminDashboardPage() {
                   Homepage Featured Professionals ({featuredProviders.length})
                 </h2>
                 <p className="text-xs text-slate-300 mt-0.5">
-                  Each selected professional appears once in the Featured Lagos & Nigerian Professionals showcase.
+                  Selected professionals appear in the Homepage Featured showcase. Click Edit on any professional below to rename or update their listing.
                 </p>
               </div>
             </div>
 
             {featuredProviders.length === 0 ? (
               <p className="text-sm text-slate-300 py-2">
-                No providers are marked as featured yet. Toggle “Feature on Home” on any verified provider below.
+                No providers are pinned as featured yet — the homepage automatically displays your directory professionals ({providers.length}) below until you toggle &ldquo;Feature on Home&rdquo; on specific listings.
               </p>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -704,7 +728,11 @@ export default function AdminDashboardPage() {
               {filteredProviders.map((prov) => {
                 const isEditing = editingProvider?.providerId === prov.id;
                 return (
-                  <div key={prov.id} className="py-4 first:pt-0 last:pb-0 space-y-3">
+                  <div
+                    key={prov.id}
+                    id={`provider-row-${prov.id}`}
+                    className="py-4 first:pt-0 last:pb-0 space-y-3"
+                  >
                     <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                       <div className="flex items-start gap-3 min-w-0">
                         <div className="relative w-12 h-12 rounded-xl overflow-hidden border border-white/20 shrink-0 bg-slate-800">
@@ -819,7 +847,25 @@ export default function AdminDashboardPage() {
                         onSubmit={handleSaveProviderEdit}
                         className="p-4 rounded-xl bg-slate-900/90 border border-[#5EEAD4]/35 space-y-3"
                       >
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                          <div>
+                            <label className="block text-[11px] font-medium text-slate-300 mb-1">
+                              Professional Full Name (shown on cards)
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              minLength={2}
+                              value={editingProvider.fullName}
+                              onChange={(e) =>
+                                setEditingProvider({
+                                  ...editingProvider,
+                                  fullName: e.target.value,
+                                })
+                              }
+                              className="w-full h-9 px-2.5 bg-white/95 text-[#0F172A] rounded-lg text-xs border border-white/25"
+                            />
+                          </div>
                           <div>
                             <label className="block text-[11px] font-medium text-slate-300 mb-1">
                               Studio / Business Name
@@ -827,6 +873,7 @@ export default function AdminDashboardPage() {
                             <input
                               type="text"
                               required
+                              minLength={2}
                               value={editingProvider.businessName}
                               onChange={(e) =>
                                 setEditingProvider({
@@ -905,24 +952,24 @@ export default function AdminDashboardPage() {
                               <option value="rejected">Rejected</option>
                             </select>
                           </div>
-                        </div>
-
-                        <div>
-                          <label className="block text-[11px] font-medium text-slate-300 mb-1">
-                            Professional Headline
-                          </label>
-                          <input
-                            type="text"
-                            required
-                            value={editingProvider.headline}
-                            onChange={(e) =>
-                              setEditingProvider({
-                                ...editingProvider,
-                                headline: e.target.value,
-                              })
-                            }
-                            className="w-full h-9 px-2.5 bg-white/95 text-[#0F172A] rounded-lg text-xs border border-white/25"
-                          />
+                          <div>
+                            <label className="block text-[11px] font-medium text-slate-300 mb-1">
+                              Professional Headline
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              minLength={5}
+                              value={editingProvider.headline}
+                              onChange={(e) =>
+                                setEditingProvider({
+                                  ...editingProvider,
+                                  headline: e.target.value,
+                                })
+                              }
+                              className="w-full h-9 px-2.5 bg-white/95 text-[#0F172A] rounded-lg text-xs border border-white/25"
+                            />
+                          </div>
                         </div>
 
                         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">

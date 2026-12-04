@@ -9,8 +9,6 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Pause,
-  Play,
   Search,
   ShieldCheck,
   Star,
@@ -404,10 +402,7 @@ export function HomeShowcase({
   const [selectedLocation, setSelectedLocation] = useState('All Lagos & Nigeria');
   const [heroSlideIndex, setHeroSlideIndex] = useState(0);
   const [heroPaused, setHeroPaused] = useState(false);
-  const [categoriesPaused, setCategoriesPaused] = useState(false);
-  const [featuredPaused, setFeaturedPaused] = useState(false);
   const [featuredHovered, setFeaturedHovered] = useState(false);
-  const [galleryPaused, setGalleryPaused] = useState(false);
   const [testimonialIndex, setTestimonialIndex] = useState(0);
   const featuredRailRef = useRef<HTMLDivElement>(null);
 
@@ -449,7 +444,7 @@ export function HomeShowcase({
   }, []);
 
   useEffect(() => {
-    if (featuredPaused || featuredHovered || uniqueFeaturedProviders.length <= 1) return;
+    if (featuredHovered || uniqueFeaturedProviders.length <= 1) return;
     if (
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -462,7 +457,7 @@ export function HomeShowcase({
     }, 4200);
 
     return () => clearInterval(timer);
-  }, [featuredPaused, featuredHovered, uniqueFeaturedProviders.length, scrollFeaturedBy]);
+  }, [featuredHovered, uniqueFeaturedProviders.length, scrollFeaturedBy]);
 
   useEffect(() => {
     if (heroPaused) return;
@@ -838,24 +833,6 @@ export function HomeShowcase({
             </p>
           </div>
           <div className="flex items-center gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => setCategoriesPaused((p) => !p)}
-              aria-label={categoriesPaused ? 'Resume category stream' : 'Pause category stream'}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-white/20 bg-slate-950/72 backdrop-blur-md text-xs font-semibold text-white hover:border-[#14B8A6] hover:text-[#5EEAD4] transition-colors"
-            >
-              {categoriesPaused ? (
-                <>
-                  <Play className="w-3.5 h-3.5" aria-hidden="true" />
-                  Play
-                </>
-              ) : (
-                <>
-                  <Pause className="w-3.5 h-3.5" aria-hidden="true" />
-                  Pause
-                </>
-              )}
-            </button>
             <Link
               href="/browse"
               className="group text-sm font-semibold text-[#5EEAD4] hover:text-white inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
@@ -869,10 +846,7 @@ export function HomeShowcase({
           </div>
         </div>
 
-        <div
-          className="relative z-10 marquee-group overflow-hidden py-2"
-          data-paused={categoriesPaused ? 'true' : 'false'}
-        >
+        <div className="relative z-10 marquee-group overflow-hidden py-2">
           <div className="marquee-track">
             {[0, 1].map((dupIndex) => (
               <div
@@ -968,24 +942,6 @@ export function HomeShowcase({
             >
               <ChevronRight className="w-4 h-4" aria-hidden="true" />
             </button>
-            <button
-              type="button"
-              onClick={() => setFeaturedPaused((p) => !p)}
-              aria-label={featuredPaused ? 'Resume featured professionals' : 'Pause featured professionals'}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-white/20 bg-slate-950/72 backdrop-blur-md text-xs font-semibold text-white hover:border-[#14B8A6] hover:text-[#5EEAD4] transition-colors"
-            >
-              {featuredPaused ? (
-                <>
-                  <Play className="w-3.5 h-3.5" aria-hidden="true" />
-                  Play
-                </>
-              ) : (
-                <>
-                  <Pause className="w-3.5 h-3.5" aria-hidden="true" />
-                  Pause
-                </>
-              )}
-            </button>
             <Link
               href="/browse"
               className="group text-sm font-semibold text-[#5EEAD4] hover:text-white inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ml-1"
@@ -1051,32 +1007,9 @@ export function HomeShowcase({
               Ikeja GRA—inspect scopes before requesting a quote.
             </p>
           </div>
-          <div className="flex items-center gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => setGalleryPaused((p) => !p)}
-              aria-label={galleryPaused ? 'Resume project gallery' : 'Pause project gallery'}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-white/20 bg-slate-950/72 backdrop-blur-md text-xs font-semibold text-white hover:border-[#14B8A6] hover:text-[#5EEAD4] transition-colors"
-            >
-              {galleryPaused ? (
-                <>
-                  <Play className="w-3.5 h-3.5" aria-hidden="true" />
-                  Play
-                </>
-              ) : (
-                <>
-                  <Pause className="w-3.5 h-3.5" aria-hidden="true" />
-                  Pause
-                </>
-              )}
-            </button>
-          </div>
         </div>
 
-        <div
-          className="relative z-10 marquee-group overflow-hidden py-2"
-          data-paused={galleryPaused ? 'true' : 'false'}
-        >
+        <div className="relative z-10 marquee-group overflow-hidden py-2">
           <div className="marquee-track">
             {[0, 1].map((dupIndex) => (
               <div

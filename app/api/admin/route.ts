@@ -16,10 +16,9 @@ import {
   isSupabaseServerConfigured,
 } from '@/lib/supabase/server';
 
-async function getAdminSupabaseClient() {
-  if (!isSupabaseServerConfigured()) return null;
-  return createServiceRoleSupabaseClient() || (await createServerSupabaseClient());
-}
+type AdminSupabaseClient = NonNullable<
+  Awaited<ReturnType<typeof createServerSupabaseClient>>
+>;
 
 function isPermissionDeniedError(err?: { code?: string; message?: string } | null): boolean {
   if (!err) return false;
@@ -27,6 +26,44 @@ function isPermissionDeniedError(err?: { code?: string; message?: string } | nul
     err.code === '42501' ||
     Boolean(err.message?.toLowerCase().includes('permission denied'))
   );
+}
+
+type AdminRow = Record<string, any>;
+
+async function runWithAdminClients<T = AdminRow>(
+  clients: AdminSupabaseClient[],
+  op: (
+    client: AdminSupabaseClient
+  ) => PromiseLike<{
+    data: any;
+    error: { code?: string | undefined; message?: string | undefined } | null;
+  }>
+): Promise<{
+  data: T | null;
+  error: { code?: string; message?: string } | null;
+  permissionBlocked: boolean;
+}> {
+  let lastError: { code?: string; message?: string } | null = null;
+  let sawPermissionDenied = false;
+
+  for (const client of clients) {
+    const res = await op(client);
+    if (!res.error && res.data !== null) {
+      return { data: res.data as T, error: null, permissionBlocked: false };
+    }
+    if (res.error) {
+      lastError = res.error;
+      if (isPermissionDeniedError(res.error)) {
+        sawPermissionDenied = true;
+        continue;
+      }
+      return { data: null, error: res.error, permissionBlocked: false };
+    }
+    // RLS can return 0 rows (data === null, error === null) when caller lacks policy permission
+    sawPermissionDenied = true;
+  }
+
+  return { data: null, error: lastError, permissionBlocked: sawPermissionDenied };
 }
 
 const REQUEST_SELECT = `
@@ -43,44 +80,109 @@ export async function GET(req: NextRequest) {
 
   const store = getStore();
   if (isSupabaseServerConfigured()) {
-    const supabase = await getAdminSupabaseClient();
-    const serviceRole = createServiceRoleSupabaseClient();
-    if (supabase) {
+    const serviceRole = createServiceRoleSupabaseClient() as unknown as AdminSupabaseClient | null;
+    const ssrClient = await createServerSupabaseClient();
+    const readClients = [serviceRole, ssrClient].filter(
+      (c): c is AdminSupabaseClient => Boolean(c)
+    );
+
+    if (readClients.length > 0) {
       try {
         const [
           providers,
           categories,
-          { data: profileRows, error: profileErr },
-          { data: verRows },
-          { data: reqRows },
-          { count: inqCount },
-          { data: contactRows },
+          profilesResult,
+          verificationsResult,
+          requestsResult,
+          inquiriesResult,
+          contactsResult,
         ] = await Promise.all([
           fetchProviders(),
           fetchCategories(true),
-          supabase
-            .from('profiles')
-            .select('id, email, full_name, phone, role, avatar_url, location, is_active, created_at')
-            .order('created_at', { ascending: false }),
-          supabase
-            .from('verification_submissions')
-            .select(`
-              id, provider_id, id_type, id_last_four, cac_number, document_url, status, reviewed_notes, submitted_at,
-              provider_profiles:provider_id ( business_name, location, profiles:user_id ( full_name ), categories:category_id ( name ) )
-            `)
-            .order('submitted_at', { ascending: false }),
-          supabase
-            .from('service_requests')
-            .select(REQUEST_SELECT)
-            .order('created_at', { ascending: false }),
-          supabase.from('inquiries').select('id', { count: 'exact', head: true }),
-          supabase
-            .from('contact_submissions')
-            .select('id, name, email, phone, topic, message, created_at')
-            .order('created_at', { ascending: false }),
+          runWithAdminClients<AdminRow[]>(readClients, (c) =>
+            c
+              .from('profiles')
+              .select(
+                'id, email, full_name, phone, role, avatar_url, location, is_active, created_at'
+              )
+              .order('created_at', { ascending: false })
+          ),
+          runWithAdminClients<AdminRow[]>(readClients, (c) =>
+            c
+              .from('verification_submissions')
+              .select(`
+                id, provider_id, id_type, id_last_four, cac_number, document_url, status, reviewed_notes, submitted_at,
+                provider_profiles:provider_id ( business_name, location, profiles:user_id ( full_name ), categories:category_id ( name ) )
+              `)
+              .order('submitted_at', { ascending: false })
+          ),
+          runWithAdminClients<AdminRow[]>(readClients, (c) =>
+            c
+              .from('service_requests')
+              .select(REQUEST_SELECT)
+              .order('created_at', { ascending: false })
+          ),
+          (async () => {
+            for (const c of readClients) {
+              const { count, error } = await c
+                .from('inquiries')
+                .select('id', { count: 'exact', head: true });
+              if (!error) return count;
+              if (!isPermissionDeniedError(error)) return null;
+            }
+            return null;
+          })(),
+          runWithAdminClients<AdminRow[]>(readClients, (c) =>
+            c
+              .from('contact_submissions')
+              .select('id, name, email, phone, topic, message, created_at')
+              .order('created_at', { ascending: false })
+          ),
         ]);
 
-        if (!profileErr && Array.isArray(profileRows) && profileRows.length > 0) {
+        const profileRows = profilesResult.data;
+        const verRows = verificationsResult.data;
+        const reqRows = requestsResult.data;
+        const contactRows = contactsResult.data;
+
+        // Probe whether serviceRole actually has table access (or if caller is an active Supabase admin)
+        let writeReady = false;
+        let writeIssueReason: 'missing_key' | 'service_role_table_grant' | null = null;
+        if (serviceRole) {
+          const { error: probeErr } = await serviceRole
+            .from('provider_profiles')
+            .select('id')
+            .limit(1);
+          if (!probeErr) {
+            writeReady = true;
+          } else if (isPermissionDeniedError(probeErr)) {
+            writeIssueReason = 'service_role_table_grant';
+          }
+        } else {
+          writeIssueReason = 'missing_key';
+        }
+
+        if (!writeReady && ssrClient) {
+          const {
+            data: { user: authUser },
+          } = await ssrClient.auth.getUser().catch(() => ({ data: { user: null } }));
+          if (authUser) {
+            const { data: adminProf } = await ssrClient
+              .from('profiles')
+              .select('role, is_active')
+              .eq('id', authUser.id)
+              .maybeSingle();
+            if (adminProf?.role === 'admin' && adminProf?.is_active !== false) {
+              writeReady = true;
+              writeIssueReason = null;
+            }
+          }
+        }
+
+        const hasLiveProviders = providers.some((p) => isUuid(p.id));
+        const hasLiveProfiles = Array.isArray(profileRows) && profileRows.length > 0;
+
+        if (hasLiveProviders || hasLiveProfiles) {
           const emailConfirmedMap = new Map<string, boolean>();
           if (serviceRole) {
             try {
@@ -96,29 +198,52 @@ export async function GET(req: NextRequest) {
             }
           }
 
-          const users = profileRows.map((u) => ({
-            id: String(u.id),
-            email: String(u.email),
-            fullName: String(u.full_name),
-            phone: String(u.phone || ''),
-            role: u.role,
-            avatarUrl: u.avatar_url ? String(u.avatar_url) : undefined,
-            location: String(u.location || 'Lagos'),
-            isActive: Boolean(u.is_active),
-            createdAt: String(u.created_at),
-            emailConfirmed: emailConfirmedMap.has(String(u.id))
-              ? emailConfirmedMap.get(String(u.id))
-              : true,
-          }));
+          const users = hasLiveProfiles
+            ? profileRows.map((u) => ({
+                id: String(u.id),
+                email: String(u.email),
+                fullName: String(u.full_name),
+                phone: String(u.phone || ''),
+                role: u.role,
+                avatarUrl: u.avatar_url ? String(u.avatar_url) : undefined,
+                location: String(u.location || 'Lagos'),
+                isActive: Boolean(u.is_active),
+                createdAt: String(u.created_at),
+                emailConfirmed: emailConfirmedMap.has(String(u.id))
+                  ? emailConfirmedMap.get(String(u.id))
+                  : true,
+              }))
+            : providers
+                .filter((p) => isUuid(p.userId))
+                .map((p) => ({
+                  id: p.userId,
+                  email: '',
+                  fullName: p.fullName,
+                  phone: '',
+                  role: 'provider' as const,
+                  avatarUrl: p.avatarUrl,
+                  location: p.location,
+                  isActive: true,
+                  createdAt: p.createdAt,
+                  emailConfirmed: emailConfirmedMap.has(p.userId)
+                    ? emailConfirmedMap.get(p.userId)
+                    : true,
+                }));
 
           const verifications = Array.isArray(verRows)
             ? verRows.map((v) => {
                 const rawProv = v.provider_profiles as unknown;
-                const prov = (Array.isArray(rawProv) ? rawProv[0] : rawProv) as Record<string, unknown> | null;
+                const prov = (Array.isArray(rawProv) ? rawProv[0] : rawProv) as
+                  | Record<string, unknown>
+                  | null;
                 const rawOwner = prov?.profiles as unknown;
-                const owner = (Array.isArray(rawOwner) ? rawOwner[0] : rawOwner) as Record<string, unknown> | null;
+                const owner = (Array.isArray(rawOwner) ? rawOwner[0] : rawOwner) as
+                  | Record<string, unknown>
+                  | null;
                 const rawCat = prov?.categories as unknown;
-                const cat = (Array.isArray(rawCat) ? rawCat[0] : rawCat) as Record<string, unknown> | null;
+                const cat = (Array.isArray(rawCat) ? rawCat[0] : rawCat) as
+                  | Record<string, unknown>
+                  | null;
                 return {
                   id: String(v.id),
                   providerId: String(v.provider_id),
@@ -135,7 +260,7 @@ export async function GET(req: NextRequest) {
                   reviewedNotes: v.reviewed_notes ? String(v.reviewed_notes) : undefined,
                 };
               })
-            : store.verifications;
+            : [];
 
           const allReviews = providers.flatMap((p) =>
             p.reviews.map((r) => ({
@@ -147,7 +272,7 @@ export async function GET(req: NextRequest) {
 
           const requests = Array.isArray(reqRows)
             ? reqRows.map((row) => mapServiceRequestRow(row as Record<string, unknown>))
-            : store.requests;
+            : [];
 
           const contacts = Array.isArray(contactRows)
             ? contactRows.map((c) => ({
@@ -159,7 +284,7 @@ export async function GET(req: NextRequest) {
                 message: String(c.message || ''),
                 createdAt: String(c.created_at),
               }))
-            : store.contacts;
+            : [];
 
           return NextResponse.json({
             users,
@@ -168,13 +293,14 @@ export async function GET(req: NextRequest) {
             verifications,
             reviews: allReviews,
             requests,
-            inquiriesCount: typeof inqCount === 'number' ? inqCount : store.inquiries.length,
+            inquiriesCount: typeof inquiriesResult === 'number' ? inquiriesResult : 0,
             contacts,
-            supabaseAdminWriteReady: Boolean(serviceRole),
+            supabaseAdminWriteReady: writeReady,
+            supabaseWriteIssueReason: writeIssueReason,
           });
         }
       } catch {
-        // Fall through to preview store
+        // Fall through to preview store only when Supabase query throws unexpectedly
       }
     }
   }
@@ -197,6 +323,7 @@ export async function GET(req: NextRequest) {
     inquiriesCount: store.inquiries.length,
     contacts: store.contacts,
     supabaseAdminWriteReady: true,
+    supabaseWriteIssueReason: null,
   });
 }
 
@@ -231,6 +358,7 @@ const adminActionSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('update_provider_details'),
     providerId: z.string().min(1),
+    fullName: z.string().trim().min(2, 'Professional name must be at least 2 characters').max(100).optional(),
     businessName: z.string().trim().min(2).max(120).optional(),
     headline: z.string().trim().min(5).max(160).optional(),
     location: z.string().trim().min(2).max(100).optional(),
@@ -296,12 +424,16 @@ export async function PATCH(req: NextRequest) {
 
   // Try Supabase admin mutation when entity IDs are UUIDs
   if (isSupabaseServerConfigured()) {
-    const supabase = await getAdminSupabaseClient();
-    const serviceRole = createServiceRoleSupabaseClient();
-    const rlsBlockedMessage =
-      'Live Supabase writes from the Admin Console require SUPABASE_SERVICE_ROLE_KEY in .env.local (or a signed-in Supabase user with role = "admin"). Add SUPABASE_SERVICE_ROLE_KEY and restart the server.';
+    const serviceRole = createServiceRoleSupabaseClient() as unknown as AdminSupabaseClient | null;
+    const ssrClient = await createServerSupabaseClient();
+    const writeClients = [serviceRole, ssrClient].filter(
+      (c): c is AdminSupabaseClient => Boolean(c)
+    );
+    const rlsBlockedMessage = serviceRole
+      ? 'Supabase blocked this admin write with "permission denied". Grant table privileges to service_role in Supabase SQL Editor (`GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;`) or sign in as a Supabase user with role = "admin".'
+      : 'Live Supabase writes from the Admin Console require SUPABASE_SERVICE_ROLE_KEY in .env.local (or a signed-in Supabase user with role = "admin"). Add SUPABASE_SERVICE_ROLE_KEY and restart the server.';
 
-    if (supabase) {
+    if (writeClients.length > 0) {
       if (data.action === 'review_verification' && isUuid(data.verificationId)) {
         const notes =
           data.notes?.trim() ||
@@ -309,77 +441,83 @@ export async function PATCH(req: NextRequest) {
             ? 'Identity & credentials verified by SkillNest Trust Team.'
             : 'Submission requires clearer documentation.');
 
-        const { data: updatedVer, error } = await supabase
-          .from('verification_submissions')
-          .update({
-            status: data.decision,
-            reviewed_notes: notes,
-            reviewed_at: new Date().toISOString(),
-          })
-          .eq('id', data.verificationId)
-          .select('id, provider_id')
-          .maybeSingle();
+        const verRes = await runWithAdminClients(writeClients, (c) =>
+          c
+            .from('verification_submissions')
+            .update({
+              status: data.decision,
+              reviewed_notes: notes,
+              reviewed_at: new Date().toISOString(),
+            })
+            .eq('id', data.verificationId)
+            .select('id, provider_id')
+            .maybeSingle()
+        );
 
-        if (error) {
-          return NextResponse.json(
-            { error: isPermissionDeniedError(error) ? rlsBlockedMessage : error.message },
-            { status: isPermissionDeniedError(error) ? 403 : 400 }
-          );
+        if (verRes.error && !verRes.permissionBlocked) {
+          return NextResponse.json({ error: verRes.error.message }, { status: 400 });
         }
-        if (!updatedVer) {
+        if (!verRes.data) {
           return NextResponse.json({ error: rlsBlockedMessage }, { status: 403 });
         }
-        await supabase
-          .from('provider_profiles')
-          .update({
-            verification_status: data.decision,
-            verification_notes: notes,
-            nin_verified: data.decision === 'verified',
-          })
-          .eq('id', updatedVer.provider_id);
-        return NextResponse.json({ ok: true, verification: updatedVer });
+        const verifiedRow = verRes.data as { id: string; provider_id: string };
+
+        await runWithAdminClients(writeClients, (c) =>
+          c
+            .from('provider_profiles')
+            .update({
+              verification_status: data.decision,
+              verification_notes: notes,
+              nin_verified: data.decision === 'verified',
+            })
+            .eq('id', verifiedRow.provider_id)
+            .select('id')
+            .maybeSingle()
+        );
+        return NextResponse.json({ ok: true, verification: verifiedRow });
       }
 
       if (data.action === 'toggle_user_status' && isUuid(data.userId)) {
-        const { data: updatedUser, error } = await supabase
-          .from('profiles')
-          .update({ is_active: data.isActive })
-          .eq('id', data.userId)
-          .select('id, is_active')
-          .maybeSingle();
+        const userRes = await runWithAdminClients(writeClients, (c) =>
+          c
+            .from('profiles')
+            .update({ is_active: data.isActive })
+            .eq('id', data.userId)
+            .select('id, is_active')
+            .maybeSingle()
+        );
 
-        if (error) {
-          return NextResponse.json(
-            { error: isPermissionDeniedError(error) ? rlsBlockedMessage : error.message },
-            { status: isPermissionDeniedError(error) ? 403 : 400 }
-          );
+        if (userRes.error && !userRes.permissionBlocked) {
+          return NextResponse.json({ error: userRes.error.message }, { status: 400 });
         }
-        if (!updatedUser) {
+        if (!userRes.data) {
           return NextResponse.json({ error: rlsBlockedMessage }, { status: 403 });
         }
-        return NextResponse.json({ ok: true, user: updatedUser });
+        return NextResponse.json({ ok: true, user: userRes.data });
       }
 
       if (data.action === 'approve_signup' && isUuid(data.userId)) {
-        const { data: existingProf, error: fetchErr } = await supabase
-          .from('profiles')
-          .select('id, email, full_name, phone, role, location')
-          .eq('id', data.userId)
-          .maybeSingle();
+        const profRes = await runWithAdminClients(writeClients, (c) =>
+          c
+            .from('profiles')
+            .select('id, email, full_name, phone, role, location')
+            .eq('id', data.userId)
+            .maybeSingle()
+        );
 
-        if (fetchErr) {
-          return NextResponse.json(
-            { error: isPermissionDeniedError(fetchErr) ? rlsBlockedMessage : fetchErr.message },
-            { status: isPermissionDeniedError(fetchErr) ? 403 : 400 }
-          );
+        if (profRes.error && !profRes.permissionBlocked) {
+          return NextResponse.json({ error: profRes.error.message }, { status: 400 });
         }
+        const existingProf = profRes.data;
 
         const nextRole =
           data.targetRole ||
           (existingProf?.role === 'provider' ? 'provider' : 'client');
 
         if (serviceRole) {
-          await serviceRole.auth.admin
+          await (
+            serviceRole as unknown as NonNullable<ReturnType<typeof createServiceRoleSupabaseClient>>
+          ).auth.admin
             .updateUserById(data.userId, {
               email_confirm: true,
               ...(data.targetRole ? { user_metadata: { role: nextRole } } : {}),
@@ -387,113 +525,172 @@ export async function PATCH(req: NextRequest) {
             .catch(() => null);
         }
 
-        const { data: updatedUser, error: updErr } = await supabase
-          .from('profiles')
-          .update({ is_active: true, role: nextRole })
-          .eq('id', data.userId)
-          .select('id, is_active, role')
-          .maybeSingle();
+        const updRes = await runWithAdminClients(writeClients, (c) =>
+          c
+            .from('profiles')
+            .update({ is_active: true, role: nextRole })
+            .eq('id', data.userId)
+            .select('id, is_active, role')
+            .maybeSingle()
+        );
 
-        if (updErr) {
-          return NextResponse.json(
-            { error: isPermissionDeniedError(updErr) ? rlsBlockedMessage : updErr.message },
-            { status: isPermissionDeniedError(updErr) ? 403 : 400 }
-          );
+        if (updRes.error && !updRes.permissionBlocked) {
+          return NextResponse.json({ error: updRes.error.message }, { status: 400 });
         }
-        if (!updatedUser) {
+        if (!updRes.data) {
           return NextResponse.json({ error: rlsBlockedMessage }, { status: 403 });
         }
 
         if (nextRole === 'provider' && existingProf) {
-          const ensured = await ensureSupabaseProviderProfileWithError({
-            userId: data.userId,
-            email: String(existingProf.email || ''),
-            phone: String(existingProf.phone || ''),
-            fullName: String(existingProf.full_name || 'SkillNest Pro'),
-            location: String(existingProf.location || 'Victoria Island, Lagos'),
-            supabaseClient: supabase,
-          });
-          if (ensured.provider && data.verifyProvider) {
-            await supabase
-              .from('provider_profiles')
-              .update({
-                verification_status: 'verified',
-                nin_verified: true,
-                verification_notes: 'Approved via Admin Console.',
-              })
-              .eq('id', ensured.provider.id);
+          let insuredProviderId: string | null = null;
+          for (const client of writeClients) {
+            const ensured = await ensureSupabaseProviderProfileWithError({
+              userId: data.userId,
+              email: String(existingProf.email || ''),
+              phone: String(existingProf.phone || ''),
+              fullName: String(existingProf.full_name || 'SkillNest Pro'),
+              location: String(existingProf.location || 'Victoria Island, Lagos'),
+              supabaseClient: client,
+            });
+            if (ensured.provider) {
+              insuredProviderId = ensured.provider.id;
+              break;
+            }
+          }
+          if (insuredProviderId && data.verifyProvider) {
+            await runWithAdminClients(writeClients, (c) =>
+              c
+                .from('provider_profiles')
+                .update({
+                  verification_status: 'verified',
+                  nin_verified: true,
+                  verification_notes: 'Approved via Admin Console.',
+                })
+                .eq('id', insuredProviderId)
+                .select('id')
+                .maybeSingle()
+            );
           }
         }
 
-        return NextResponse.json({ ok: true, user: updatedUser });
+        return NextResponse.json({ ok: true, user: updRes.data });
       }
 
       if (data.action === 'update_user_role' && isUuid(data.userId)) {
-        const { data: existingProf, error: fetchErr } = await supabase
-          .from('profiles')
-          .select('id, email, full_name, phone, location')
-          .eq('id', data.userId)
-          .maybeSingle();
+        const profRes = await runWithAdminClients(writeClients, (c) =>
+          c
+            .from('profiles')
+            .select('id, email, full_name, phone, location')
+            .eq('id', data.userId)
+            .maybeSingle()
+        );
 
-        if (fetchErr) {
-          return NextResponse.json(
-            { error: isPermissionDeniedError(fetchErr) ? rlsBlockedMessage : fetchErr.message },
-            { status: isPermissionDeniedError(fetchErr) ? 403 : 400 }
-          );
+        if (profRes.error && !profRes.permissionBlocked) {
+          return NextResponse.json({ error: profRes.error.message }, { status: 400 });
         }
 
-        const { data: updatedUser, error } = await supabase
-          .from('profiles')
-          .update({ role: data.role })
-          .eq('id', data.userId)
-          .select('id, role')
-          .maybeSingle();
+        const updRes = await runWithAdminClients(writeClients, (c) =>
+          c
+            .from('profiles')
+            .update({ role: data.role })
+            .eq('id', data.userId)
+            .select('id, role')
+            .maybeSingle()
+        );
 
-        if (error) {
-          return NextResponse.json(
-            { error: isPermissionDeniedError(error) ? rlsBlockedMessage : error.message },
-            { status: isPermissionDeniedError(error) ? 403 : 400 }
-          );
+        if (updRes.error && !updRes.permissionBlocked) {
+          return NextResponse.json({ error: updRes.error.message }, { status: 400 });
         }
-        if (!updatedUser) {
+        if (!updRes.data) {
           return NextResponse.json({ error: rlsBlockedMessage }, { status: 403 });
         }
 
-        if (data.role === 'provider' && existingProf) {
-          await ensureSupabaseProviderProfileWithError({
-            userId: data.userId,
-            email: String(existingProf.email || ''),
-            phone: String(existingProf.phone || ''),
-            fullName: String(existingProf.full_name || 'SkillNest Pro'),
-            location: String(existingProf.location || 'Victoria Island, Lagos'),
-            supabaseClient: supabase,
-          });
+        if (data.role === 'provider' && profRes.data) {
+          for (const client of writeClients) {
+            const ensured = await ensureSupabaseProviderProfileWithError({
+              userId: data.userId,
+              email: String(profRes.data.email || ''),
+              phone: String(profRes.data.phone || ''),
+              fullName: String(profRes.data.full_name || 'SkillNest Pro'),
+              location: String(profRes.data.location || 'Victoria Island, Lagos'),
+              supabaseClient: client,
+            });
+            if (ensured.provider) break;
+          }
         }
 
-        return NextResponse.json({ ok: true, user: updatedUser });
+        return NextResponse.json({ ok: true, user: updRes.data });
       }
 
       if (data.action === 'toggle_provider_featured' && isUuid(data.providerId)) {
-        const { data: updatedProv, error } = await supabase
-          .from('provider_profiles')
-          .update({ is_featured: data.isFeatured })
-          .eq('id', data.providerId)
-          .select('id, is_featured')
-          .maybeSingle();
+        const featRes = await runWithAdminClients(writeClients, (c) =>
+          c
+            .from('provider_profiles')
+            .update({ is_featured: data.isFeatured })
+            .eq('id', data.providerId)
+            .select('id, is_featured')
+            .maybeSingle()
+        );
 
-        if (error) {
-          return NextResponse.json(
-            { error: isPermissionDeniedError(error) ? rlsBlockedMessage : error.message },
-            { status: isPermissionDeniedError(error) ? 403 : 400 }
-          );
+        if (featRes.error && !featRes.permissionBlocked) {
+          return NextResponse.json({ error: featRes.error.message }, { status: 400 });
         }
-        if (!updatedProv) {
+        if (!featRes.data) {
           return NextResponse.json({ error: rlsBlockedMessage }, { status: 403 });
         }
-        return NextResponse.json({ ok: true, provider: updatedProv });
+        return NextResponse.json({ ok: true, provider: featRes.data });
       }
 
       if (data.action === 'update_provider_details' && isUuid(data.providerId)) {
+        const provLookup = await runWithAdminClients(writeClients, (c) =>
+          c
+            .from('provider_profiles')
+            .select('id, user_id')
+            .eq('id', data.providerId)
+            .maybeSingle()
+        );
+
+        if (provLookup.error && !provLookup.permissionBlocked) {
+          return NextResponse.json({ error: provLookup.error.message }, { status: 400 });
+        }
+        if (!provLookup.data) {
+          return NextResponse.json({ error: 'Provider profile not found in Supabase.' }, { status: 404 });
+        }
+        const providerRow = provLookup.data as { id: string; user_id?: string };
+
+        let updatedProfileName: string | undefined;
+        if (data.fullName !== undefined && providerRow.user_id) {
+          const cleanName = data.fullName.trim();
+          const targetUserId = String(providerRow.user_id);
+          const nameRes = await runWithAdminClients(writeClients, (c) =>
+            c
+              .from('profiles')
+              .update({ full_name: cleanName })
+              .eq('id', targetUserId)
+              .select('id, full_name')
+              .maybeSingle()
+          );
+
+          if (nameRes.error && !nameRes.permissionBlocked) {
+            return NextResponse.json({ error: nameRes.error.message }, { status: 400 });
+          }
+          if (!nameRes.data) {
+            return NextResponse.json({ error: rlsBlockedMessage }, { status: 403 });
+          }
+          const updatedNameRow = nameRes.data as { id: string; full_name?: string };
+          updatedProfileName = String(updatedNameRow.full_name || cleanName);
+
+          if (serviceRole) {
+            await (
+              serviceRole as unknown as NonNullable<ReturnType<typeof createServiceRoleSupabaseClient>>
+            ).auth.admin
+              .updateUserById(targetUserId, {
+                user_metadata: { full_name: cleanName },
+              })
+              .catch(() => null);
+          }
+        }
+
         const patch: Record<string, unknown> = {};
         if (data.businessName !== undefined) patch.business_name = data.businessName;
         if (data.headline !== undefined) patch.headline = data.headline;
@@ -506,23 +703,39 @@ export async function PATCH(req: NextRequest) {
         if (data.ninVerified !== undefined) patch.nin_verified = data.ninVerified;
         if (data.isFeatured !== undefined) patch.is_featured = data.isFeatured;
 
-        const { data: updatedProv, error } = await supabase
-          .from('provider_profiles')
-          .update(patch)
-          .eq('id', data.providerId)
-          .select('id, business_name, is_featured, verification_status')
-          .maybeSingle();
-
-        if (error) {
-          return NextResponse.json(
-            { error: isPermissionDeniedError(error) ? rlsBlockedMessage : error.message },
-            { status: isPermissionDeniedError(error) ? 403 : 400 }
+        if (Object.keys(patch).length > 0) {
+          const provRes = await runWithAdminClients(writeClients, (c) =>
+            c
+              .from('provider_profiles')
+              .update(patch)
+              .eq('id', data.providerId)
+              .select('id, business_name, is_featured, verification_status')
+              .maybeSingle()
           );
+
+          if (provRes.error && !provRes.permissionBlocked) {
+            return NextResponse.json({ error: provRes.error.message }, { status: 400 });
+          }
+          if (!provRes.data) {
+            return NextResponse.json({ error: rlsBlockedMessage }, { status: 403 });
+          }
+
+          return NextResponse.json({
+            ok: true,
+            provider: {
+              ...provRes.data,
+              ...(updatedProfileName ? { full_name: updatedProfileName } : {}),
+            },
+          });
         }
-        if (!updatedProv) {
-          return NextResponse.json({ error: rlsBlockedMessage }, { status: 403 });
-        }
-        return NextResponse.json({ ok: true, provider: updatedProv });
+
+        return NextResponse.json({
+          ok: true,
+          provider: {
+            id: providerRow.id,
+            ...(updatedProfileName ? { full_name: updatedProfileName } : {}),
+          },
+        });
       }
 
       if (data.action === 'create_category') {
@@ -531,126 +744,121 @@ export async function PATCH(req: NextRequest) {
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, '-')
           .replace(/^-|-$/g, '');
-        const { data: createdCat, error } = await supabase
-          .from('categories')
-          .insert({
-            name: data.name.trim(),
-            slug,
-            description: data.description.trim(),
-            icon_name: data.iconName,
-            is_featured: false,
-            is_active: true,
-          })
-          .select('id, name, slug, description, icon_name, is_active, is_featured')
-          .maybeSingle();
-
-        if (!error && createdCat) {
-          return NextResponse.json({ ok: true, category: createdCat });
-        }
-        if (error && !isPermissionDeniedError(error)) {
-          return NextResponse.json({ error: error.message }, { status: 400 });
-        }
-        if (error && isPermissionDeniedError(error)) {
-          const { count } = await supabase
+        const catRes = await runWithAdminClients(writeClients, (c) =>
+          c
             .from('categories')
-            .select('id', { count: 'exact', head: true });
-          if (typeof count === 'number' && count > 0) {
-            return NextResponse.json({ error: rlsBlockedMessage }, { status: 403 });
-          }
+            .insert({
+              name: data.name.trim(),
+              slug,
+              description: data.description.trim(),
+              icon_name: data.iconName,
+              is_featured: false,
+              is_active: true,
+            })
+            .select('id, name, slug, description, icon_name, is_active, is_featured')
+            .maybeSingle()
+        );
+
+        if (!catRes.error && catRes.data) {
+          return NextResponse.json({ ok: true, category: catRes.data });
         }
+        if (catRes.error && !catRes.permissionBlocked) {
+          return NextResponse.json({ error: catRes.error.message }, { status: 400 });
+        }
+        return NextResponse.json({ error: rlsBlockedMessage }, { status: 403 });
       }
 
       if (data.action === 'toggle_category' && isUuid(data.categoryId)) {
-        const { data: updatedCat, error } = await supabase
-          .from('categories')
-          .update({ is_active: data.isActive })
-          .eq('id', data.categoryId)
-          .select('id, is_active')
-          .maybeSingle();
+        const catRes = await runWithAdminClients(writeClients, (c) =>
+          c
+            .from('categories')
+            .update({ is_active: data.isActive })
+            .eq('id', data.categoryId)
+            .select('id, is_active')
+            .maybeSingle()
+        );
 
-        if (error) {
-          return NextResponse.json(
-            { error: isPermissionDeniedError(error) ? rlsBlockedMessage : error.message },
-            { status: isPermissionDeniedError(error) ? 403 : 400 }
-          );
+        if (catRes.error && !catRes.permissionBlocked) {
+          return NextResponse.json({ error: catRes.error.message }, { status: 400 });
         }
-        if (!updatedCat) {
+        if (!catRes.data) {
           return NextResponse.json({ error: rlsBlockedMessage }, { status: 403 });
         }
-        return NextResponse.json({ ok: true, category: updatedCat });
+        return NextResponse.json({ ok: true, category: catRes.data });
       }
 
       if (data.action === 'toggle_category_featured' && isUuid(data.categoryId)) {
-        const { data: updatedCat, error } = await supabase
-          .from('categories')
-          .update({ is_featured: data.isFeatured })
-          .eq('id', data.categoryId)
-          .select('id, is_featured')
-          .maybeSingle();
+        const catRes = await runWithAdminClients(writeClients, (c) =>
+          c
+            .from('categories')
+            .update({ is_featured: data.isFeatured })
+            .eq('id', data.categoryId)
+            .select('id, is_featured')
+            .maybeSingle()
+        );
 
-        if (error) {
-          return NextResponse.json(
-            { error: isPermissionDeniedError(error) ? rlsBlockedMessage : error.message },
-            { status: isPermissionDeniedError(error) ? 403 : 400 }
-          );
+        if (catRes.error && !catRes.permissionBlocked) {
+          return NextResponse.json({ error: catRes.error.message }, { status: 400 });
         }
-        if (!updatedCat) {
+        if (!catRes.data) {
           return NextResponse.json({ error: rlsBlockedMessage }, { status: 403 });
         }
-        return NextResponse.json({ ok: true, category: updatedCat });
+        return NextResponse.json({ ok: true, category: catRes.data });
       }
 
       if (data.action === 'moderate_review' && isUuid(data.reviewId)) {
-        const { data: updatedRev, error } = await supabase
-          .from('reviews')
-          .update({ is_hidden: data.isHidden })
-          .eq('id', data.reviewId)
-          .select('id, is_hidden')
-          .maybeSingle();
+        const revRes = await runWithAdminClients(writeClients, (c) =>
+          c
+            .from('reviews')
+            .update({ is_hidden: data.isHidden })
+            .eq('id', data.reviewId)
+            .select('id, is_hidden')
+            .maybeSingle()
+        );
 
-        if (error) {
-          return NextResponse.json(
-            { error: isPermissionDeniedError(error) ? rlsBlockedMessage : error.message },
-            { status: isPermissionDeniedError(error) ? 403 : 400 }
-          );
+        if (revRes.error && !revRes.permissionBlocked) {
+          return NextResponse.json({ error: revRes.error.message }, { status: 400 });
         }
-        if (!updatedRev) {
+        if (!revRes.data) {
           return NextResponse.json({ error: rlsBlockedMessage }, { status: 403 });
         }
-        return NextResponse.json({ ok: true, review: updatedRev });
+        return NextResponse.json({ ok: true, review: revRes.data });
       }
 
       if (data.action === 'update_request_status' && isUuid(data.requestId)) {
-        const { data: updatedReq, error } = await supabase
-          .from('service_requests')
-          .update({ status: data.status })
-          .eq('id', data.requestId)
-          .select('id, status')
-          .maybeSingle();
+        const reqRes = await runWithAdminClients(writeClients, (c) =>
+          c
+            .from('service_requests')
+            .update({ status: data.status })
+            .eq('id', data.requestId)
+            .select('id, status')
+            .maybeSingle()
+        );
 
-        if (error) {
-          return NextResponse.json(
-            { error: isPermissionDeniedError(error) ? rlsBlockedMessage : error.message },
-            { status: isPermissionDeniedError(error) ? 403 : 400 }
-          );
+        if (reqRes.error && !reqRes.permissionBlocked) {
+          return NextResponse.json({ error: reqRes.error.message }, { status: 400 });
         }
-        if (!updatedReq) {
+        if (!reqRes.data) {
           return NextResponse.json({ error: rlsBlockedMessage }, { status: 403 });
         }
-        return NextResponse.json({ ok: true, request: updatedReq });
+        return NextResponse.json({ ok: true, request: reqRes.data });
       }
 
       if (data.action === 'delete_contact' && isUuid(data.contactId)) {
-        const { error } = await supabase
-          .from('contact_submissions')
-          .delete()
-          .eq('id', data.contactId);
+        const delRes = await runWithAdminClients(writeClients, (c) =>
+          c
+            .from('contact_submissions')
+            .delete()
+            .eq('id', data.contactId)
+            .select('id')
+            .maybeSingle()
+        );
 
-        if (error) {
-          return NextResponse.json(
-            { error: isPermissionDeniedError(error) ? rlsBlockedMessage : error.message },
-            { status: isPermissionDeniedError(error) ? 403 : 400 }
-          );
+        if (delRes.error && !delRes.permissionBlocked) {
+          return NextResponse.json({ error: delRes.error.message }, { status: 400 });
+        }
+        if (!delRes.data) {
+          return NextResponse.json({ error: rlsBlockedMessage }, { status: 403 });
         }
         return NextResponse.json({ ok: true });
       }
@@ -826,6 +1034,24 @@ export async function PATCH(req: NextRequest) {
     const provider = store.providers.find((p) => p.id === data.providerId);
     if (!provider) {
       return NextResponse.json({ error: 'Provider not found' }, { status: 404 });
+    }
+    if (data.fullName !== undefined) {
+      const cleanName = data.fullName.trim();
+      provider.fullName = cleanName;
+      const ownerRec = store.users.find((u) => u.user.id === provider.userId);
+      if (ownerRec) {
+        ownerRec.user.fullName = cleanName;
+      }
+      for (const ver of store.verifications) {
+        if (ver.providerId === provider.id) {
+          ver.providerName = cleanName;
+        }
+      }
+      for (const inq of store.inquiries) {
+        if (inq.providerId === provider.id) {
+          inq.providerName = cleanName;
+        }
+      }
     }
     if (data.businessName !== undefined) provider.businessName = data.businessName;
     if (data.headline !== undefined) provider.headline = data.headline;

@@ -1,11 +1,11 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { CheckCircle2, Loader2, MailCheck, ShieldAlert } from 'lucide-react';
+import { CheckCircle2, Loader2 } from 'lucide-react';
 import { Suspense, useEffect, useState } from 'react';
 import { useAuth } from '@/components/AuthProvider';
 import { BackgroundSlideshow } from '@/components/BackgroundSlideshow';
+import { OtpVerificationPanel } from '@/components/OtpVerificationPanel';
 import { SITE_SLIDESHOW_SETS } from '@/lib/constants';
 
 function AuthConfirmContent() {
@@ -14,14 +14,10 @@ function AuthConfirmContent() {
   const { refreshSession } = useAuth();
 
   const [status, setStatus] = useState<'verifying' | 'success' | 'fallback'>('verifying');
-  const [message, setMessage] = useState('Confirming your SkillNest account...');
+  const [message, setMessage] = useState('Checking your SkillNest verification...');
 
-  // Fallback 6-digit OTP verification if PKCE verifier is unavailable across devices
-  const [otpEmail, setOtpEmail] = useState('');
-  const [otpCode, setOtpCode] = useState('');
-  const [otpSubmitting, setOtpSubmitting] = useState(false);
-  const [otpError, setOtpError] = useState('');
-  const [resendMessage, setResendMessage] = useState('');
+  const nextUrl = searchParams.get('next');
+  const initialEmail = searchParams.get('email') || '';
 
   useEffect(() => {
     let active = true;
@@ -52,8 +48,15 @@ function AuthConfirmContent() {
         setMessage(
           queryError ||
             hashError ||
-            'Your confirmation link may have expired. Enter your email and 6-digit code below or sign in directly.'
+            'Enter your registered email and 6-digit verification code below.'
         );
+        return;
+      }
+
+      if (!token_hash && !code && !access_token) {
+        if (!active) return;
+        setStatus('fallback');
+        setMessage('Enter your registered email and the 6-digit verification code from your inbox.');
         return;
       }
 
@@ -81,7 +84,7 @@ function AuthConfirmContent() {
           setStatus('fallback');
           setMessage(
             data.error ||
-              'We could not complete automatic link verification in this browser. Confirm with your email & 6-digit code below or sign in.'
+              'Automatic confirmation did not complete. Enter your registered email and 6-digit code below.'
           );
           return;
         }
@@ -106,7 +109,7 @@ function AuthConfirmContent() {
       } catch {
         if (!active) return;
         setStatus('fallback');
-        setMessage('Network error while verifying your confirmation link.');
+        setMessage('Network error while verifying. Enter your email and 6-digit code below.');
       }
     }
 
@@ -115,80 +118,6 @@ function AuthConfirmContent() {
       active = false;
     };
   }, [searchParams, refreshSession, router]);
-
-  const handleOtpConfirm = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setOtpError('');
-    setResendMessage('');
-    setOtpSubmitting(true);
-    try {
-      const next = searchParams.get('next') || undefined;
-      const res = await fetch('/api/auth/session', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Requested-With': 'SkillNestClient',
-        },
-        body: JSON.stringify({
-          action: 'verify_otp',
-          email: otpEmail,
-          token: otpCode,
-          next,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setOtpError(data.error || 'Could not verify that code.');
-      } else {
-        await refreshSession();
-        setStatus('success');
-        setMessage('Email confirmed! Redirecting to your SkillNest dashboard...');
-        const target =
-          typeof data.redirectTo === 'string' &&
-          data.redirectTo.startsWith('/') &&
-          !data.redirectTo.startsWith('//')
-            ? data.redirectTo
-            : '/dashboard';
-        router.push(target);
-        router.refresh();
-      }
-    } catch {
-      setOtpError('Network error while verifying your code.');
-    } finally {
-      setOtpSubmitting(false);
-    }
-  };
-
-  const handleResend = async () => {
-    if (!otpEmail.trim()) {
-      setOtpError('Enter your registered email address first to resend confirmation.');
-      return;
-    }
-    setOtpError('');
-    setResendMessage('');
-    try {
-      const res = await fetch('/api/auth/session', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Requested-With': 'SkillNestClient',
-        },
-        body: JSON.stringify({
-          action: 'resend_confirmation',
-          email: otpEmail,
-          next: searchParams.get('next') || undefined,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setOtpError(data.error || 'Could not resend confirmation email.');
-      } else {
-        setResendMessage('A fresh SkillNest confirmation email has been sent to your inbox.');
-      }
-    } catch {
-      setOtpError('Network error while resending confirmation email.');
-    }
-  };
 
   return (
     <div className="max-w-md w-full mx-auto bg-slate-950/76 backdrop-blur-md border border-white/15 rounded-2xl p-6 sm:p-8 space-y-6 shadow-2xl">
@@ -213,81 +142,13 @@ function AuthConfirmContent() {
       )}
 
       {status === 'fallback' && (
-        <div className="space-y-5">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-[#D4A017]/40 text-[#D4A017] flex items-center justify-center shrink-0">
-              <ShieldAlert className="w-5 h-5" aria-hidden="true" />
-            </div>
-            <div>
-              <h1 className="text-lg font-bold text-white">
-                Complete SkillNest Email Verification
-              </h1>
-              <p className="text-xs text-slate-300 mt-1 leading-relaxed">{message}</p>
-            </div>
-          </div>
-
-          <form onSubmit={handleOtpConfirm} className="space-y-3 pt-2 border-t border-white/10">
-            <div>
-              <label className="block text-xs font-medium text-slate-200 mb-1">
-                Registered Email
-              </label>
-              <input
-                type="email"
-                required
-                value={otpEmail}
-                onChange={(e) => setOtpEmail(e.target.value)}
-                placeholder="you@domain.ng"
-                className="w-full h-11 px-3 bg-white/95 border border-white/25 rounded-xl text-sm text-[#0F172A] placeholder:text-slate-500"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-200 mb-1">
-                6-Digit Verification Code (from email)
-              </label>
-              <input
-                type="text"
-                required
-                value={otpCode}
-                onChange={(e) => setOtpCode(e.target.value)}
-                placeholder="e.g., 482910"
-                className="w-full h-11 px-3 bg-white/95 border border-white/25 rounded-xl text-sm text-[#0F172A] tabular-nums tracking-wider"
-              />
-            </div>
-
-            {otpError && (
-              <p className="text-xs font-medium text-red-200 bg-red-500/20 border border-red-400/40 rounded-xl p-2.5">
-                {otpError}
-              </p>
-            )}
-            {resendMessage && (
-              <p className="text-xs font-medium text-[#5EEAD4] bg-teal-500/20 border border-[#14B8A6]/40 rounded-xl p-2.5">
-                {resendMessage}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              disabled={otpSubmitting}
-              className="w-full py-2.5 bg-[#0F766E] hover:bg-[#14B8A6] text-white text-sm font-semibold rounded-xl transition-colors disabled:opacity-50 inline-flex items-center justify-center gap-2"
-            >
-              <MailCheck className="w-4 h-4" aria-hidden="true" />
-              {otpSubmitting ? 'Verifying Code...' : 'Confirm & Continue'}
-            </button>
-          </form>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10 text-xs">
-            <button
-              type="button"
-              onClick={handleResend}
-              className="font-semibold text-[#5EEAD4] hover:underline"
-            >
-              Resend confirmation email
-            </button>
-            <Link href="/login" className="font-semibold text-white hover:text-[#5EEAD4]">
-              Already confirmed? Sign in →
-            </Link>
-          </div>
-        </div>
+        <OtpVerificationPanel
+          key={initialEmail}
+          initialEmail={initialEmail}
+          allowEmailEdit={!initialEmail}
+          nextUrl={nextUrl}
+          initialNotice={message}
+        />
       )}
     </div>
   );

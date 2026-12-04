@@ -117,6 +117,18 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const confirmedAt =
+    (verifiedUser as { email_confirmed_at?: string | null; confirmed_at?: string | null })
+      .email_confirmed_at ||
+    (verifiedUser as { confirmed_at?: string | null }).confirmed_at;
+  if (!confirmedAt) {
+    await supabase.auth.signOut();
+    return NextResponse.json(
+      { error: 'Your email address has not been verified yet. Enter the 6-digit code sent to your email.' },
+      { status: 403 }
+    );
+  }
+
   const meta = (verifiedUser.user_metadata ?? {}) as Record<string, string | undefined>;
   const { data: existingProfile } = await supabase
     .from('profiles')

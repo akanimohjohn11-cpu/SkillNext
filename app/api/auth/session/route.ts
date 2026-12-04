@@ -15,11 +15,32 @@ import { generateId, getStore } from '@/lib/marketplace-store';
 import { ensureSupabaseProviderProfileWithError } from '@/lib/marketplace-data';
 import {
   createServerSupabaseClient,
-  createServiceRoleSupabaseClient,
   createSignupSupabaseClient,
   isSupabaseServerConfigured,
 } from '@/lib/supabase/server';
 import { loginSchema, signupSchema } from '@/lib/validators';
+
+const RESEND_COOLDOWN_SECONDS = 60;
+const SIGNUP_DEDUPE_WINDOW_MS = 5000;
+
+const globalAuthGuards = globalThis as unknown as {
+  __skillnestRecentSignups?: Map<string, number>;
+  __skillnestResendCooldowns?: Map<string, number>;
+};
+
+function getRecentSignupsMap(): Map<string, number> {
+  if (!globalAuthGuards.__skillnestRecentSignups) {
+    globalAuthGuards.__skillnestRecentSignups = new Map();
+  }
+  return globalAuthGuards.__skillnestRecentSignups;
+}
+
+function getResendCooldownsMap(): Map<string, number> {
+  if (!globalAuthGuards.__skillnestResendCooldowns) {
+    globalAuthGuards.__skillnestResendCooldowns = new Map();
+  }
+  return globalAuthGuards.__skillnestResendCooldowns;
+}
 
 function getSafeNextPath(next: unknown, role: SessionUser['role']): string {
   if (typeof next === 'string' && next.startsWith('/') && !next.startsWith('//')) {
@@ -45,12 +66,32 @@ function getRequestOrigin(req: NextRequest): string {
   return req.nextUrl.origin;
 }
 
-function isEmailDeliveryError(message?: string | null): boolean {
-  if (!message) return false;
-  const lower = message.toLowerCase();
+function extractRetryAfterSeconds(message?: string | null): number | null {
+  if (!message) return null;
+  const match = message.match(/after\s+(\d+)\s*seconds?/i);
+  if (match && match[1]) {
+    const parsed = Number(match[1]);
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  }
+  return null;
+}
+
+function isRateLimitError(message?: string | null, code?: string | null): boolean {
+  const lower = (message || '').toLowerCase();
+  const codeLower = (code || '').toLowerCase();
   return (
+    codeLower.includes('rate_limit') ||
     lower.includes('rate limit') ||
     lower.includes('over_email_send_rate_limit') ||
+    lower.includes('only request this after') ||
+    lower.includes('too many requests')
+  );
+}
+
+function isEmailDeliveryError(message?: string | null, code?: string | null): boolean {
+  if (isRateLimitError(message, code)) return true;
+  const lower = (message || '').toLowerCase();
+  return (
     lower.includes('error sending') ||
     lower.includes('smtp') ||
     lower.includes('confirmation email') ||
@@ -58,12 +99,41 @@ function isEmailDeliveryError(message?: string | null): boolean {
   );
 }
 
-function formatEmailDeliveryError(rawMessage: string, confirmOrigin: string): string {
+function formatEmailDeliveryError(
+  rawMessage: string,
+  code?: string | null
+): { message: string; retryAfterSeconds?: number; errorCode: string } {
   const lower = rawMessage.toLowerCase();
-  if (lower.includes('rate limit') || lower.includes('over_email_send_rate_limit')) {
-    return `Supabase's built-in email limit was reached (2 emails/hour on default SMTP). To continue immediately, turn OFF "Confirm email" in Supabase Dashboard → Authentication → Providers → Email, or configure Custom SMTP and add ${confirmOrigin}/auth/confirm to Redirect URLs.`;
+  const retrySec = extractRetryAfterSeconds(rawMessage);
+
+  if (retrySec) {
+    return {
+      message: `Please wait ${retrySec} seconds before requesting another 6-digit verification code.`,
+      retryAfterSeconds: retrySec,
+      errorCode: 'rate_limited',
+    };
   }
-  return `Supabase could not deliver the confirmation email (${rawMessage}). Check Supabase Dashboard → Authentication → URL Configuration (add ${confirmOrigin}/auth/confirm) and Email Provider settings (or turn off "Confirm email" for instant signup).`;
+
+  if (isRateLimitError(rawMessage, code) || lower.includes('over_email_send_rate_limit')) {
+    return {
+      message:
+        'Email sending rate limit reached. If you are using Supabase default SMTP (2 emails/hour), configure Custom SMTP in Supabase Dashboard → Project Settings → Authentication → SMTP Settings, or wait before retrying.',
+      retryAfterSeconds: 120,
+      errorCode: 'rate_limited',
+    };
+  }
+
+  return {
+    message: `Could not deliver the 6-digit verification email (${rawMessage}). Verify your Custom SMTP settings in Supabase Dashboard → Authentication → SMTP Settings.`,
+    errorCode: 'email_delivery_failed',
+  };
+}
+
+function isUserVerified(user: {
+  email_confirmed_at?: string | null;
+  confirmed_at?: string | null;
+}): boolean {
+  return Boolean(user.email_confirmed_at || user.confirmed_at);
 }
 
 interface ProviderUpgradeInput {
@@ -236,7 +306,10 @@ const actionSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('verify_otp'),
     email: loginSchema.shape.email,
-    token: z.string().trim().min(6, 'Enter the 6-digit verification code from your email').max(12),
+    token: z
+      .string()
+      .trim()
+      .regex(/^\d{6}$/, 'Enter the exact 6-digit numeric verification code from your email'),
     next: z.string().max(240).optional(),
   }),
   z.object({
@@ -288,22 +361,61 @@ export async function POST(req: NextRequest) {
     try {
       const supabase = await createServerSupabaseClient();
       const signupClient = createSignupSupabaseClient();
-      if (supabase) {
+      if (!supabase) {
+        return NextResponse.json(
+          { error: 'Authentication service client is unavailable. Please try again.' },
+          { status: 503 }
+        );
+      }
+
       if (data.action === 'login') {
+        const emailLower = data.email.trim().toLowerCase();
         const { data: authData, error } = await supabase.auth.signInWithPassword({
-          email: data.email.trim().toLowerCase(),
+          email: emailLower,
           password: data.password,
         });
+
         if (error || !authData.user) {
-          const isUnconfirmed = error?.message?.toLowerCase().includes('email not confirmed');
+          const rawMsg = error?.message || '';
+          const isUnconfirmed =
+            rawMsg.toLowerCase().includes('email not confirmed') ||
+            error?.code === 'email_not_confirmed';
+          if (isUnconfirmed) {
+            return NextResponse.json(
+              {
+                error:
+                  'Your email address has not been verified yet. Enter the 6-digit verification code sent to your inbox.',
+                errorCode: 'email_not_confirmed',
+                needsEmailConfirmation: true,
+                email: emailLower,
+              },
+              { status: 403 }
+            );
+          }
+
           return NextResponse.json(
             {
-              error: isUnconfirmed
-                ? 'Your email has not been confirmed yet. Click the link or enter the 6-digit code from your inbox, or turn off "Confirm email" in Supabase Authentication settings.'
-                : error?.message || 'Invalid credentials',
-              needsEmailConfirmation: isUnconfirmed,
+              error:
+                rawMsg.toLowerCase().includes('invalid login credentials')
+                  ? 'Incorrect email or password.'
+                  : rawMsg || 'Invalid credentials',
+              errorCode: 'invalid_credentials',
             },
             { status: 401 }
+          );
+        }
+
+        if (!isUserVerified(authData.user)) {
+          await supabase.auth.signOut();
+          return NextResponse.json(
+            {
+              error:
+                'Your email address must be verified with the 6-digit OTP code before signing in.',
+              errorCode: 'email_not_confirmed',
+              needsEmailConfirmation: true,
+              email: emailLower,
+            },
+            { status: 403 }
           );
         }
 
@@ -315,7 +427,7 @@ export async function POST(req: NextRequest) {
         if (synced.suspended) {
           await supabase.auth.signOut();
           return NextResponse.json(
-            { error: 'This account has been suspended' },
+            { error: 'This account has been suspended', errorCode: 'account_suspended' },
             { status: 403 }
           );
         }
@@ -330,17 +442,22 @@ export async function POST(req: NextRequest) {
         const emailLower = data.email.trim().toLowerCase();
         const nextPath = getSafeNextPath(data.next, data.role);
         const emailRedirectTo = `${origin}/auth/confirm?next=${encodeURIComponent(nextPath)}`;
-        const providerUpgrade: ProviderUpgradeInput | undefined =
-          data.role === 'provider'
-            ? {
-                fullName: data.fullName,
-                phone: data.phone,
-                location: data.location,
-                businessName: data.businessName,
-                categorySlug: data.categorySlug,
-                headline: data.headline,
-              }
-            : undefined;
+
+        // Deduplicate rapid double-clicks / duplicate signup requests within 5 seconds
+        const recentSignups = getRecentSignupsMap();
+        const now = Date.now();
+        const lastSignupAt = recentSignups.get(emailLower);
+        if (lastSignupAt && now - lastSignupAt < SIGNUP_DEDUPE_WINDOW_MS) {
+          return NextResponse.json(
+            {
+              error:
+                'A signup request for this email is already being processed. Please check your inbox for the 6-digit code.',
+              errorCode: 'duplicate_request',
+            },
+            { status: 429 }
+          );
+        }
+        recentSignups.set(emailLower, now);
 
         const userMeta = {
           full_name: data.fullName.trim(),
@@ -352,63 +469,7 @@ export async function POST(req: NextRequest) {
           headline: data.headline?.trim(),
         };
 
-        // Optional server-side service role fast path (bypasses email limits if configured)
-        const serviceRole = createServiceRoleSupabaseClient();
-        if (serviceRole) {
-          const { data: adminCreated, error: adminErr } =
-            await serviceRole.auth.admin.createUser({
-              email: emailLower,
-              password: data.password,
-              email_confirm: true,
-              user_metadata: userMeta,
-            });
-
-          if (adminCreated?.user) {
-            const { data: signedIn } = await supabase.auth.signInWithPassword({
-              email: emailLower,
-              password: data.password,
-            });
-            if (signedIn?.user) {
-              const synced = await syncAuthenticatedUserProfile(
-                supabase,
-                signedIn.user,
-                providerUpgrade
-              );
-              return NextResponse.json(
-                { user: synced.user, needsEmailConfirmation: false, redirectTo: nextPath },
-                { status: 201 }
-              );
-            }
-          } else if (
-            adminErr &&
-            (adminErr.message.toLowerCase().includes('already') ||
-              adminErr.message.toLowerCase().includes('registered'))
-          ) {
-            const { data: existingSignIn } = await supabase.auth.signInWithPassword({
-              email: emailLower,
-              password: data.password,
-            });
-            if (existingSignIn?.user) {
-              const synced = await syncAuthenticatedUserProfile(
-                supabase,
-                existingSignIn.user,
-                providerUpgrade
-              );
-              return NextResponse.json(
-                { user: synced.user, needsEmailConfirmation: false, redirectTo: nextPath },
-                { status: 200 }
-              );
-            }
-            return NextResponse.json(
-              {
-                error:
-                  'An account with this email already exists. Please sign in on the Login page or use a different email.',
-              },
-              { status: 409 }
-            );
-          }
-        }
-
+        // Always register through Supabase Auth signUp() so 6-digit OTP email verification is enforced
         const authClient = signupClient || supabase;
         const { data: authData, error } = await authClient.auth.signUp({
           email: emailLower,
@@ -419,7 +480,7 @@ export async function POST(req: NextRequest) {
           },
         });
 
-        // Handle existing user or silent duplicate (`identities: []` sends 0 emails!)
+        // When email confirmation is ON, Supabase returns identities: [] for already-verified emails
         const isSilentDuplicate =
           !error &&
           Boolean(authData.user) &&
@@ -427,93 +488,47 @@ export async function POST(req: NextRequest) {
           authData.user.identities.length === 0;
         const isExplicitDuplicate =
           Boolean(error) &&
-          (error!.message.toLowerCase().includes('already registered') ||
+          (error!.code === 'user_already_exists' ||
+            error!.message.toLowerCase().includes('already registered') ||
             error!.message.toLowerCase().includes('already exists'));
 
         if (isSilentDuplicate || isExplicitDuplicate) {
-          const { data: existingLogin, error: loginErr } =
-            await supabase.auth.signInWithPassword({
-              email: emailLower,
-              password: data.password,
-            });
-
-          if (existingLogin?.user && !loginErr) {
-            const synced = await syncAuthenticatedUserProfile(
-              supabase,
-              existingLogin.user,
-              providerUpgrade
-            );
-            if (synced.suspended) {
-              await supabase.auth.signOut();
-              return NextResponse.json(
-                { error: 'This account has been suspended' },
-                { status: 403 }
-              );
-            }
-            return NextResponse.json(
-              { user: synced.user, needsEmailConfirmation: false, redirectTo: nextPath },
-              { status: 200 }
-            );
-          }
-
-          if (loginErr?.message?.toLowerCase().includes('email not confirmed')) {
-            const { error: resendErr } = await authClient.auth.resend({
-              type: 'signup',
-              email: emailLower,
-              options: { emailRedirectTo },
-            });
-            if (resendErr) {
-              return NextResponse.json(
-                {
-                  error: formatEmailDeliveryError(resendErr.message, origin),
-                  emailDeliveryBlocked: true,
-                  confirmUrlOrigin: origin,
-                },
-                { status: isEmailDeliveryError(resendErr.message) ? 429 : 400 }
-              );
-            }
-            return NextResponse.json(
-              {
-                user: {
-                  id: authData.user?.id || 'pending-user',
-                  email: emailLower,
-                  fullName: data.fullName,
-                  role: data.role,
-                  location: data.location,
-                },
-                needsEmailConfirmation: true,
-                resent: true,
-                redirectTo: nextPath,
-                confirmUrlOrigin: origin,
-              },
-              { status: 201 }
-            );
-          }
-
+          recentSignups.delete(emailLower);
           return NextResponse.json(
             {
               error:
-                'An account with this email already exists. Please sign in on the Login page with your existing password, or use a different email address.',
+                'This email address is already registered. Please sign in on the Login page, or verify your email if you have not entered your 6-digit code yet.',
+              errorCode: 'email_already_registered',
             },
             { status: 409 }
           );
         }
 
         if (error || !authData.user) {
+          recentSignups.delete(emailLower);
           const rawMsg = error?.message || 'Unable to create account';
-          const deliveryBlocked = isEmailDeliveryError(rawMsg);
+          if (isEmailDeliveryError(rawMsg, error?.code)) {
+            const formatted = formatEmailDeliveryError(rawMsg, error?.code);
+            return NextResponse.json(
+              {
+                error: formatted.message,
+                errorCode: formatted.errorCode,
+                emailDeliveryBlocked: true,
+                retryAfterSeconds: formatted.retryAfterSeconds,
+              },
+              { status: isRateLimitError(rawMsg, error?.code) ? 429 : 400 }
+            );
+          }
+
           return NextResponse.json(
-            {
-              error: deliveryBlocked ? formatEmailDeliveryError(rawMsg, origin) : rawMsg,
-              emailDeliveryBlocked: deliveryBlocked,
-              confirmUrlOrigin: origin,
-            },
-            { status: rawMsg.toLowerCase().includes('rate limit') ? 429 : 400 }
+            { error: rawMsg, errorCode: 'signup_failed' },
+            { status: 400 }
           );
         }
 
-        if (authData.session) {
-          // Ensure SSR cookie session is synced when signupClient was used
+        // Only allow immediate session if Supabase actually returned a confirmed session
+        // (If "Confirm email" is enabled in Supabase, authData.session is null until verifyOtp runs)
+        if (authData.session && isUserVerified(authData.user)) {
           await supabase.auth.setSession({
             access_token: authData.session.access_token,
             refresh_token: authData.session.refresh_token,
@@ -521,7 +536,16 @@ export async function POST(req: NextRequest) {
           const synced = await syncAuthenticatedUserProfile(
             supabase,
             authData.user,
-            providerUpgrade
+            data.role === 'provider'
+              ? {
+                  fullName: data.fullName,
+                  phone: data.phone,
+                  location: data.location,
+                  businessName: data.businessName,
+                  categorySlug: data.categorySlug,
+                  headline: data.headline,
+                }
+              : undefined
           );
           return NextResponse.json(
             { user: synced.user, needsEmailConfirmation: false, redirectTo: nextPath },
@@ -529,17 +553,22 @@ export async function POST(req: NextRequest) {
           );
         }
 
-        const user: SessionUser = {
+        // Record initial resend cooldown since signUp just triggered the 6-digit OTP email
+        getResendCooldownsMap().set(emailLower, Date.now());
+
+        const pendingUser: SessionUser = {
           id: authData.user.id,
           email: emailLower,
           fullName: data.fullName.trim(),
           role: data.role,
           location: data.location.trim(),
         };
+
         return NextResponse.json(
           {
-            user,
+            user: pendingUser,
             needsEmailConfirmation: true,
+            retryAfterSeconds: RESEND_COOLDOWN_SECONDS,
             redirectTo: nextPath,
             confirmUrlOrigin: origin,
           },
@@ -548,72 +577,159 @@ export async function POST(req: NextRequest) {
       }
 
       if (data.action === 'verify_otp') {
+        const emailLower = data.email.trim().toLowerCase();
         const { data: verifyData, error } = await supabase.auth.verifyOtp({
-          email: data.email.trim().toLowerCase(),
+          email: emailLower,
           token: data.token.trim(),
           type: 'signup',
         });
 
         if (error || !verifyData.user) {
+          const rawMsg = error?.message || '';
+          const lower = rawMsg.toLowerCase();
+          const code = error?.code || '';
+
+          if (code === 'otp_expired' || lower.includes('expired')) {
+            return NextResponse.json(
+              {
+                error:
+                  'This 6-digit verification code is invalid or has expired. Request a fresh code below.',
+                errorCode: 'otp_expired',
+              },
+              { status: 400 }
+            );
+          }
+
+          if (isRateLimitError(rawMsg, code)) {
+            return NextResponse.json(
+              {
+                error: 'Too many verification attempts. Please wait a minute before trying again.',
+                errorCode: 'rate_limited',
+                retryAfterSeconds: extractRetryAfterSeconds(rawMsg) || 60,
+              },
+              { status: 429 }
+            );
+          }
+
           return NextResponse.json(
-            { error: error?.message || 'Verification code is invalid or has expired.' },
+            {
+              error:
+                'That 6-digit code is incorrect or has expired. Check the latest email from SkillNest or request a new code.',
+              errorCode: 'otp_invalid',
+            },
             { status: 400 }
           );
+        }
+
+        if (!isUserVerified(verifyData.user)) {
+          await supabase.auth.signOut();
+          return NextResponse.json(
+            {
+              error: 'Verification did not confirm your email address. Please request a new 6-digit code.',
+              errorCode: 'otp_invalid',
+            },
+            { status: 400 }
+          );
+        }
+
+        if (verifyData.session) {
+          await supabase.auth.setSession({
+            access_token: verifyData.session.access_token,
+            refresh_token: verifyData.session.refresh_token,
+          });
         }
 
         const synced = await syncAuthenticatedUserProfile(supabase, verifyData.user);
         if (synced.suspended) {
           await supabase.auth.signOut();
           return NextResponse.json(
-            { error: 'This account has been suspended' },
+            { error: 'This account has been suspended', errorCode: 'account_suspended' },
             { status: 403 }
           );
         }
 
+        getRecentSignupsMap().delete(emailLower);
+        getResendCooldownsMap().delete(emailLower);
+
         return NextResponse.json({
+          verified: true,
           user: synced.user,
           redirectTo: getSafeNextPath(data.next, synced.user.role),
         });
       }
 
       if (data.action === 'resend_confirmation') {
+        const emailLower = data.email.trim().toLowerCase();
+        const cooldowns = getResendCooldownsMap();
+        const lastSentAt = cooldowns.get(emailLower);
+        const now = Date.now();
+        if (lastSentAt) {
+          const elapsedSec = Math.floor((now - lastSentAt) / 1000);
+          if (elapsedSec < RESEND_COOLDOWN_SECONDS) {
+            const waitSec = RESEND_COOLDOWN_SECONDS - elapsedSec;
+            return NextResponse.json(
+              {
+                error: `Please wait ${waitSec} seconds before requesting another 6-digit code.`,
+                errorCode: 'rate_limited',
+                retryAfterSeconds: waitSec,
+              },
+              { status: 429 }
+            );
+          }
+        }
+
         const nextPath = getSafeNextPath(data.next, data.role || 'client');
         const emailRedirectTo = `${origin}/auth/confirm?next=${encodeURIComponent(nextPath)}`;
         const authClient = signupClient || supabase;
         const { error } = await authClient.auth.resend({
           type: 'signup',
-          email: data.email.trim().toLowerCase(),
+          email: emailLower,
           options: { emailRedirectTo },
         });
+
         if (error) {
-          const deliveryBlocked = isEmailDeliveryError(error.message);
+          if (isEmailDeliveryError(error.message, error.code)) {
+            const formatted = formatEmailDeliveryError(error.message, error.code);
+            return NextResponse.json(
+              {
+                error: formatted.message,
+                errorCode: formatted.errorCode,
+                emailDeliveryBlocked: true,
+                retryAfterSeconds: formatted.retryAfterSeconds,
+              },
+              { status: isRateLimitError(error.message, error.code) ? 429 : 400 }
+            );
+          }
+
           return NextResponse.json(
-            {
-              error: deliveryBlocked
-                ? formatEmailDeliveryError(error.message, origin)
-                : error.message || 'Unable to resend confirmation email',
-              emailDeliveryBlocked: deliveryBlocked,
-              confirmUrlOrigin: origin,
-            },
-            { status: error.message.toLowerCase().includes('rate limit') ? 429 : 400 }
+            { error: error.message || 'Unable to resend verification code', errorCode: 'resend_failed' },
+            { status: 400 }
           );
         }
-        return NextResponse.json({ ok: true, confirmUrlOrigin: origin });
+
+        cooldowns.set(emailLower, now);
+        return NextResponse.json({
+          ok: true,
+          retryAfterSeconds: RESEND_COOLDOWN_SECONDS,
+          confirmUrlOrigin: origin,
+        });
       }
-    }
     } catch (err) {
       const msg =
         err instanceof Error && err.message
           ? err.message
           : 'Authentication service connection failed. Please try again.';
       return NextResponse.json(
-        { error: `Unable to reach authentication service (${msg}). Please try again.` },
+        {
+          error: `Network error reaching authentication service (${msg}). Please check your connection and try again.`,
+          errorCode: 'network_error',
+        },
         { status: 502 }
       );
     }
   }
 
-  // Server-backed preview & local session path
+  // Server-backed preview & local session path (only when Supabase env vars are not configured)
   if (data.action === 'preview_role') {
     if (isSupabaseServerConfigured()) {
       return NextResponse.json(
@@ -644,7 +760,7 @@ export async function POST(req: NextRequest) {
 
   if (data.action === 'verify_otp' || data.action === 'resend_confirmation') {
     return NextResponse.json(
-      { error: 'Email confirmation is only required when Supabase Auth is active.' },
+      { error: 'Email OTP verification requires Supabase Auth to be configured.' },
       { status: 400 }
     );
   }
@@ -675,7 +791,7 @@ export async function POST(req: NextRequest) {
   const emailLower = data.email.trim().toLowerCase();
   if (store.users.some((u) => u.user.email.toLowerCase() === emailLower)) {
     return NextResponse.json(
-      { error: 'An account with this email already exists' },
+      { error: 'An account with this email already exists', errorCode: 'email_already_registered' },
       { status: 409 }
     );
   }

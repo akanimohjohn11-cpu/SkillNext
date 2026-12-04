@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { AlertCircle, MailCheck } from 'lucide-react';
 import { Suspense, useState } from 'react';
 import { useAuth } from '@/components/AuthProvider';
 import { BackgroundSlideshow } from '@/components/BackgroundSlideshow';
@@ -19,6 +20,7 @@ function LoginFormContent() {
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [needsOtpVerification, setNeedsOtpVerification] = useState(false);
 
   const navigateAfterAuth = (role: UserRole) => {
     if (nextUrl && nextUrl.startsWith('/') && !nextUrl.startsWith('//')) {
@@ -35,7 +37,9 @@ function LoginFormContent() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setError('');
+    setNeedsOtpVerification(false);
     setSubmitting(true);
 
     try {
@@ -48,10 +52,18 @@ function LoginFormContent() {
         body: JSON.stringify({ action: 'login', email, password }),
       });
       const rawText = await res.text();
-      let data: { error?: string; user?: { role: UserRole } } = {};
+      let data: {
+        error?: string;
+        needsEmailConfirmation?: boolean;
+        user?: { role: UserRole };
+      } = {};
       if (rawText) {
         try {
-          data = JSON.parse(rawText) as { error?: string; user?: { role: UserRole } };
+          data = JSON.parse(rawText) as {
+            error?: string;
+            needsEmailConfirmation?: boolean;
+            user?: { role: UserRole };
+          };
         } catch {
           setError(`Unexpected server response (${res.status}). Please try again.`);
           return;
@@ -59,6 +71,9 @@ function LoginFormContent() {
       }
       if (!res.ok) {
         setError(data.error || 'Unable to sign in');
+        if (data.needsEmailConfirmation) {
+          setNeedsOtpVerification(true);
+        }
       } else if (data.user) {
         await refreshSession();
         navigateAfterAuth(data.user.role);
@@ -157,9 +172,26 @@ function LoginFormContent() {
         </div>
 
         {error && (
-          <p className="text-xs font-medium text-red-200 bg-red-500/20 border border-red-400/40 rounded-xl p-2.5">
-            {error}
-          </p>
+          <div
+            role="alert"
+            className="space-y-2.5 text-xs font-medium text-red-200 bg-red-500/20 border border-red-400/40 rounded-xl p-3 leading-relaxed"
+          >
+            <div className="flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-300" aria-hidden="true" />
+              <span>{error}</span>
+            </div>
+            {needsOtpVerification && (
+              <Link
+                href={`/verify-otp?email=${encodeURIComponent(email.trim().toLowerCase())}&role=${roleTab}${
+                  nextUrl ? `&next=${encodeURIComponent(nextUrl)}` : ''
+                }`}
+                className="w-full py-2.5 px-3 bg-[#0F766E] hover:bg-[#14B8A6] text-white text-xs font-semibold rounded-lg transition-colors inline-flex items-center justify-center gap-2"
+              >
+                <MailCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                Enter 6-Digit Verification Code →
+              </Link>
+            )}
+          </div>
         )}
 
         <button
@@ -205,6 +237,15 @@ function LoginFormContent() {
             className="font-semibold text-[#5EEAD4] hover:underline"
           >
             Create a {roleTab === 'provider' ? 'Provider' : 'Client'} account
+          </Link>
+        </p>
+        <p>
+          Need to enter a 6-digit code?{' '}
+          <Link
+            href={`/verify-otp?role=${roleTab}${nextUrl ? `&next=${encodeURIComponent(nextUrl)}` : ''}`}
+            className="font-semibold text-amber-200 hover:underline"
+          >
+            Verify Email Code
           </Link>
         </p>
       </div>

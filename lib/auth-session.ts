@@ -85,48 +85,53 @@ export function verifySessionToken(token: string): SessionUser | null {
 }
 
 export async function getCurrentSessionUser(): Promise<SessionUser | null> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(COOKIE_NAME)?.value;
-  const cookieSession = token ? verifySessionToken(token) : null;
-
   if (isSupabaseServerConfigured()) {
     try {
       const supabase = await createServerSupabaseClient();
-      if (supabase) {
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
-        if (user) {
-          const meta = (user.user_metadata ?? {}) as Record<string, string>;
-          const { data: profile } = await supabase
-            .from('profiles')
-            .select('full_name, role, location, is_active')
-            .eq('id', user.id)
-            .maybeSingle();
+      if (!supabase) return null;
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return null;
 
-          if (profile && profile.is_active === false) {
-            return null;
-          }
-
-          return {
-            id: user.id,
-            email: user.email ?? '',
-            fullName:
-              (profile?.full_name as string) ||
-              meta.full_name ||
-              user.email?.split('@')[0] ||
-              'SkillNest Member',
-            role: ((profile?.role as UserRole) || (meta.role as UserRole) || 'client'),
-            location: (profile?.location as string) || meta.location || 'Lagos',
-          };
-        }
+      const isEmailVerified = Boolean(
+        user.email_confirmed_at ||
+          (user as { confirmed_at?: string | null }).confirmed_at
+      );
+      if (!isEmailVerified) {
+        return null;
       }
+
+      const meta = (user.user_metadata ?? {}) as Record<string, string>;
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('full_name, role, location, is_active')
+        .eq('id', user.id)
+        .maybeSingle();
+
+      if (profile && profile.is_active === false) {
+        return null;
+      }
+
+      return {
+        id: user.id,
+        email: user.email ?? '',
+        fullName:
+          (profile?.full_name as string) ||
+          meta.full_name ||
+          user.email?.split('@')[0] ||
+          'SkillNest Member',
+        role: ((profile?.role as UserRole) || (meta.role as UserRole) || 'client'),
+        location: (profile?.location as string) || meta.location || 'Lagos',
+      };
     } catch {
-      // Fall through to signed session cookie check
+      return null;
     }
   }
 
-  return cookieSession;
+  const cookieStore = await cookies();
+  const token = cookieStore.get(COOKIE_NAME)?.value;
+  return token ? verifySessionToken(token) : null;
 }
 
 export function getSessionCookieConfig(token: string, req?: NextRequest) {

@@ -8,6 +8,7 @@ import { LAGOS_LOCATIONS, SEED_CATEGORIES, SITE_SLIDESHOW_SETS } from '@/lib/con
 import { BackgroundSlideshow } from '@/components/BackgroundSlideshow';
 import { useAuth } from '@/components/AuthProvider';
 import { OtpVerificationPanel } from '@/components/OtpVerificationPanel';
+import { PasswordInput } from '@/components/PasswordInput';
 
 function SignupFormContent() {
   const router = useRouter();
@@ -293,17 +294,21 @@ function SignupFormContent() {
         )}
 
         <div>
-          <label className="block text-xs font-medium text-slate-200 mb-1">
+          <label
+            htmlFor="signup-password-input"
+            className="block text-xs font-medium text-slate-200 mb-1"
+          >
             Password (minimum 6 characters)
           </label>
-          <input
-            type="password"
+          <PasswordInput
+            id="signup-password-input"
             required
+            autoComplete="new-password"
             minLength={6}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Create a secure password"
-            className="w-full h-11 px-3 bg-white/95 border border-white/25 rounded-xl text-sm text-[#0F172A] placeholder:text-slate-500"
+            className="w-full h-11 px-3 bg-white/95 border border-white/25 rounded-xl text-sm text-[#0F172A] placeholder:text-slate-500 focus:outline-none focus:border-[#14B8A6]"
           />
         </div>
 

@@ -6,6 +6,7 @@ import { AlertCircle, MailCheck } from 'lucide-react';
 import { Suspense, useState } from 'react';
 import { useAuth } from '@/components/AuthProvider';
 import { BackgroundSlideshow } from '@/components/BackgroundSlideshow';
+import { PasswordInput } from '@/components/PasswordInput';
 import { SITE_SLIDESHOW_SETS } from '@/lib/constants';
 import { UserRole } from '@/types';
 
@@ -158,12 +159,16 @@ function LoginFormContent() {
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-200 mb-1">
+          <label
+            htmlFor="login-password-input"
+            className="block text-xs font-medium text-slate-200 mb-1"
+          >
             Password
           </label>
-          <input
-            type="password"
+          <PasswordInput
+            id="login-password-input"
             required
+            autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Enter your password"

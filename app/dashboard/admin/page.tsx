@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { BackgroundSlideshow } from '@/components/BackgroundSlideshow';
 import { DashboardShell } from '@/components/DashboardShell';
+import { PasswordInput } from '@/components/PasswordInput';
 import { SmartImage } from '@/components/SmartImage';
 import { formatNaira, LAGOS_LOCATIONS, SITE_SLIDESHOW_SETS } from '@/lib/constants';
 import {
@@ -435,9 +436,8 @@ export default function AdminDashboardPage() {
               >
                 Password
               </label>
-              <input
+              <PasswordInput
                 id="admin-password-input"
-                type="password"
                 required
                 autoComplete="off"
                 minLength={needsSetup ? 6 : 1}
